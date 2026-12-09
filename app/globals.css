@@ -1,0 +1,11 @@
+@import "tailwindcss";
+
+@layer base {
+  :where(a[href], button, [role="button"], [role="tab"], [role="link"], summary, label[for], select, [data-clickable]) {
+    cursor: pointer;
+  }
+
+  :where(button:disabled, select:disabled, input:disabled, textarea:disabled, [aria-disabled="true"]) {
+    cursor: not-allowed;
+  }
+}
