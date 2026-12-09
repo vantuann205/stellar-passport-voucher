@@ -1,0 +1,94 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { confirmPasskey } from "@/lib/passkey";
+import { loadState, redeemVoucher, subscribe, type DemoState } from "@/lib/store";
+import { Frame, PageTitle } from "./Frame";
+
+export function RedeemPanel() {
+  const [state, setState] = useState<DemoState | null>(null);
+  const [pendingId, setPendingId] = useState<string | null>(null);
+  const [error, setError] = useState("");
+  const [note, setNote] = useState("");
+
+  useEffect(() => {
+    const refresh = () => setState(loadState());
+    refresh();
+    return subscribe(refresh);
+  }, []);
+
+  async function onRedeem(voucherId: string) {
+    if (!state?.wallet) return;
+    setError("");
+    setNote("");
+    setPendingId(voucherId);
+    const mode = await confirmPasskey(state.wallet.credentialId);
+    const result = redeemVoucher(voucherId);
+    setPendingId(null);
+    if (!result.ok) {
+      setError(result.error);
+      return;
+    }
+    setNote(
+      mode === "passkey"
+        ? `${result.amount} USDC released from escrow and the voucher is used.`
+        : `${result.amount} USDC released with the demo passkey. The voucher cannot be used again.`,
+    );
+  }
+
+  const vouchers = state?.vouchers ?? [];
+
+  return (
+    <Frame>
+      <PageTitle
+        kicker="Redeem"
+        title="Use it once. Then it pays."
+        body="Redeem signs with the passkey, marks the voucher used, and releases that milestone from escrow."
+      />
+
+      {!state ? (
+        <p className="mt-8 font-bold">Loading vouchers…</p>
+      ) : !state.wallet ? (
+        <div className="kt-sticker mt-8 max-w-xl rounded-[28px] bg-(--butter) p-6">
+          <p className="text-lg font-bold">Create a passkey wallet before redeeming.</p>
+          <a href="/wallet" className="kt-btn mt-4 inline-block rounded-full bg-(--ink) px-5 py-3 font-extrabold text-(--paper)">
+            Open wallet
+          </a>
+        </div>
+      ) : vouchers.length === 0 ? (
+        <div className="kt-sticker mt-8 max-w-xl rounded-[28px] bg-white p-6">
+          <p className="text-lg font-bold">This wallet has no vouchers yet.</p>
+          <a href="/campaigns" className="kt-btn mt-4 inline-block rounded-full bg-(--tang) px-5 py-3 font-extrabold">
+            Find a drop
+          </a>
+        </div>
+      ) : (
+        <ul className="mt-8 grid gap-4">
+          {note && <li className="rounded-2xl bg-(--mint) px-4 py-3 font-bold">{note}</li>}
+          {error && <li role="alert" className="rounded-2xl bg-(--pink) px-4 py-3 font-bold">{error}</li>}
+          {vouchers.map((voucher) => {
+            const campaign = state.campaigns.find((item) => item.id === voucher.campaignId);
+            const used = voucher.status === "redeemed";
+            return (
+              <li key={voucher.id} className="kt-sticker flex flex-wrap items-center justify-between gap-4 rounded-[28px] bg-white p-5">
+                <div>
+                  <p className="text-sm font-extrabold tracking-[0.12em] uppercase opacity-60">{campaign?.project ?? "Campaign"}</p>
+                  <h2 className="text-2xl font-black">{campaign?.name ?? "Voucher"}</h2>
+                  <p className="mt-1 font-semibold opacity-70">{used ? "Used" : "Ready"} · {campaign?.voucherValue ?? 0} USDC</p>
+                </div>
+                <button
+                  type="button"
+                  disabled={used || pendingId === voucher.id}
+                  onClick={() => onRedeem(voucher.id)}
+                  className="kt-btn rounded-full bg-(--tang) px-5 py-3 font-extrabold disabled:opacity-50"
+                >
+                  {used ? "Already used" : pendingId === voucher.id ? "Signing…" : "Redeem"}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </Frame>
+  );
+}
