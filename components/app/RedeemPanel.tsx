@@ -12,7 +12,9 @@ export function RedeemPanel() {
   const [note, setNote] = useState("");
 
   useEffect(() => {
-    const refresh = () => setState(loadState());
+    const refresh = () => {
+      loadState().then(setState).catch(() => setState({ wallet: null, campaigns: [], vouchers: [] }));
+    };
     refresh();
     return subscribe(refresh);
   }, []);
@@ -23,7 +25,7 @@ export function RedeemPanel() {
     setNote("");
     setPendingId(voucherId);
     const mode = await confirmPasskey(state.wallet.credentialId);
-    const result = redeemVoucher(voucherId);
+    const result = await redeemVoucher(voucherId);
     setPendingId(null);
     if (!result.ok) {
       setError(result.error);

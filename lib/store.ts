@@ -1,7 +1,7 @@
 "use client";
 
-import { SEED_CAMPAIGNS, type Campaign } from "@/components/perks/data";
-import { stellarContractId, type PasskeySession } from "@/lib/passkey";
+import type { Campaign } from "@/components/perks/data";
+import type { PasskeySession } from "@/lib/passkey";
 
 export interface WalletState {
   label: string;
@@ -25,39 +25,35 @@ export interface DemoState {
   vouchers: Voucher[];
 }
 
-const KEY = "passport-perks-demo-v1";
-const EVENT = "passport-perks-store";
+const CONTRACT_KEY = "spv-wallet-contract";
+const EVENT = "spv-ledger";
 
-function seed(): DemoState {
-  return {
-    wallet: null,
-    campaigns: SEED_CAMPAIGNS.map((campaign) => ({ ...campaign })),
-    vouchers: [],
-  };
+function rememberedContract() {
+  return window.localStorage.getItem(CONTRACT_KEY);
 }
 
-export function loadState(): DemoState {
-  if (typeof window === "undefined") return seed();
-  try {
-    const raw = window.localStorage.getItem(KEY);
-    if (!raw) return seed();
-    const parsed = JSON.parse(raw) as DemoState;
-    if (!parsed || !Array.isArray(parsed.campaigns) || !Array.isArray(parsed.vouchers)) return seed();
-    return parsed;
-  } catch {
-    return seed();
-  }
+async function readJson<T>(response: Response): Promise<T> {
+  const body = (await response.json()) as T & { error?: string };
+  if (!response.ok) throw new Error(body.error || "The ledger did not respond.");
+  return body;
 }
 
-export function saveState(state: DemoState) {
-  window.localStorage.setItem(KEY, JSON.stringify(state));
+export async function loadState(): Promise<DemoState> {
+  const contractId = rememberedContract();
+  const url = contractId ? `/api/session?contractId=${encodeURIComponent(contractId)}` : "/api/session";
+  const state = await readJson<DemoState>(await fetch(url));
+  if (contractId && !state.wallet) window.localStorage.removeItem(CONTRACT_KEY);
+  return state;
+}
+
+function notify() {
   window.dispatchEvent(new Event(EVENT));
 }
 
 export function subscribe(listener: () => void) {
   const onStore = () => listener();
   const onStorage = (event: StorageEvent) => {
-    if (event.key === KEY) listener();
+    if (event.key === CONTRACT_KEY) listener();
   };
   window.addEventListener(EVENT, onStore);
   window.addEventListener("storage", onStorage);
@@ -67,33 +63,19 @@ export function subscribe(listener: () => void) {
   };
 }
 
-export function connectWallet(session: PasskeySession) {
-  const state = loadState();
-  state.wallet = {
-    label: session.label,
-    mode: session.mode,
-    contractId: session.contractId,
-    credentialId: session.credentialId,
-    usdc: state.wallet?.usdc ?? 0,
-  };
-  saveState(state);
-  return state;
+export async function connectWallet(session: PasskeySession) {
+  await readJson(await fetch("/api/wallets", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(session),
+  }));
+  window.localStorage.setItem(CONTRACT_KEY, session.contractId);
+  notify();
 }
 
 export function disconnectWallet() {
-  const state = loadState();
-  state.wallet = null;
-  state.vouchers = [];
-  saveState(state);
-}
-
-function slug(value: string) {
-  const base = value
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/(^-|-$)/g, "")
-    .slice(0, 32);
-  return `${base || "campaign"}-${Math.random().toString(36).slice(2, 6)}`;
+  window.localStorage.removeItem(CONTRACT_KEY);
+  notify();
 }
 
 export interface NewCampaignInput {
@@ -107,65 +89,44 @@ export interface NewCampaignInput {
   requiresBadge: string;
 }
 
-export function createCampaign(input: NewCampaignInput): Campaign {
-  const state = loadState();
-  const campaign: Campaign = {
-    id: slug(input.name),
-    project: input.project.trim(),
-    name: input.name.trim(),
-    summary: input.summary.trim(),
-    minScore: input.minScore,
-    requiresGithub: input.requiresGithub,
-    requiresBadge: input.requiresBadge.trim() || null,
-    voucherValue: input.voucherValue,
-    supply: input.supply,
-    claimed: 0,
-    redeemed: 0,
-    escrowId: stellarContractId(),
-    asset: "USDC",
-  };
-  state.campaigns = [campaign, ...state.campaigns];
-  saveState(state);
+export async function createCampaign(input: NewCampaignInput): Promise<Campaign> {
+  const campaign = await readJson<Campaign>(await fetch("/api/campaigns", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(input),
+  }));
+  notify();
   return campaign;
 }
 
 export type ClaimResult = { ok: true; voucher: Voucher } | { ok: false; error: string };
 
-export function claimVoucher(campaignId: string): ClaimResult {
-  const state = loadState();
-  if (!state.wallet) return { ok: false, error: "Create a passkey wallet before claiming." };
-  const campaign = state.campaigns.find((item) => item.id === campaignId);
-  if (!campaign) return { ok: false, error: "That campaign is not in this browser." };
-  if (campaign.claimed >= campaign.supply) return { ok: false, error: "Every voucher in this drop is already claimed." };
-  if (state.vouchers.some((voucher) => voucher.campaignId === campaignId)) {
-    return { ok: false, error: "This wallet already holds a voucher from that campaign." };
-  }
-  const voucher: Voucher = {
-    id: `v-${campaignId}-${Date.now()}`,
-    campaignId,
-    status: "claimed",
-    claimedAt: new Date().toISOString(),
-  };
-  campaign.claimed += 1;
-  state.vouchers = [voucher, ...state.vouchers];
-  saveState(state);
-  return { ok: true, voucher };
+export async function claimVoucher(campaignId: string, passportHandle: string): Promise<ClaimResult> {
+  const contractId = rememberedContract();
+  if (!contractId) return { ok: false, error: "Create a passkey wallet before claiming." };
+  const response = await fetch("/api/claims", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ contractId, campaignId, passportHandle }),
+  });
+  const body = (await response.json()) as ClaimResult & { error?: string };
+  if (!response.ok || !body.ok) return { ok: false, error: body.error || "The claim was rejected." };
+  notify();
+  return body;
 }
 
 export type RedeemResult = { ok: true; amount: number } | { ok: false; error: string };
 
-export function redeemVoucher(voucherId: string): RedeemResult {
-  const state = loadState();
-  if (!state.wallet) return { ok: false, error: "The passkey wallet is missing." };
-  const voucher = state.vouchers.find((item) => item.id === voucherId);
-  if (!voucher) return { ok: false, error: "That voucher is not in this wallet." };
-  if (voucher.status === "redeemed") return { ok: false, error: "This voucher is already used." };
-  const campaign = state.campaigns.find((item) => item.id === voucher.campaignId);
-  if (!campaign) return { ok: false, error: "The campaign escrow is missing." };
-  voucher.status = "redeemed";
-  voucher.redeemedAt = new Date().toISOString();
-  campaign.redeemed += 1;
-  state.wallet.usdc = Math.round((state.wallet.usdc + campaign.voucherValue) * 100) / 100;
-  saveState(state);
-  return { ok: true, amount: campaign.voucherValue };
+export async function redeemVoucher(voucherId: string): Promise<RedeemResult> {
+  const contractId = rememberedContract();
+  if (!contractId) return { ok: false, error: "The passkey wallet is missing." };
+  const response = await fetch("/api/redeems", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ contractId, voucherId }),
+  });
+  const body = (await response.json()) as RedeemResult & { error?: string };
+  if (!response.ok || !body.ok) return { ok: false, error: body.error || "The redeem was rejected." };
+  notify();
+  return body;
 }

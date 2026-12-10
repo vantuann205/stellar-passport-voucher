@@ -44,18 +44,22 @@ export function CreateCampaignForm() {
     if (!Number.isInteger(supply) || supply < 1 || supply > 500) return setError("Supply must be a whole number from 1 to 500.");
 
     setPending(true);
-    await new Promise((resolve) => window.setTimeout(resolve, 600));
-    const campaign = createCampaign({
-      project,
-      name,
-      summary,
-      minScore,
-      voucherValue,
-      supply,
-      requiresGithub: form.requiresGithub,
-      requiresBadge: form.requiresBadge,
-    });
-    router.push(`/campaigns/${campaign.id}`);
+    try {
+      const campaign = await createCampaign({
+        project,
+        name,
+        summary,
+        minScore,
+        voucherValue,
+        supply,
+        requiresGithub: form.requiresGithub,
+        requiresBadge: form.requiresBadge,
+      });
+      router.push(`/campaigns/${campaign.id}`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "The campaign was not saved.");
+      setPending(false);
+    }
   }
 
   const budget = Number(form.voucherValue) * Number(form.supply);

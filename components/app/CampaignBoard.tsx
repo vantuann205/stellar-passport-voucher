@@ -9,7 +9,9 @@ export function CampaignBoard() {
   const [state, setState] = useState<DemoState | null>(null);
 
   useEffect(() => {
-    const refresh = () => setState(loadState());
+    const refresh = () => {
+      loadState().then(setState).catch(() => setState({ wallet: null, campaigns: [], vouchers: [] }));
+    };
     refresh();
     return subscribe(refresh);
   }, []);

@@ -12,7 +12,9 @@ export function WalletPanel() {
   const [note, setNote] = useState("");
 
   useEffect(() => {
-    const refresh = () => setState(loadState());
+    const refresh = () => {
+      loadState().then(setState).catch(() => setState({ wallet: null, campaigns: [], vouchers: [] }));
+    };
     refresh();
     return subscribe(refresh);
   }, []);
@@ -23,14 +25,14 @@ export function WalletPanel() {
     setPending(true);
     try {
       const session = await createPasskeySession();
-      connectWallet(session);
+      await connectWallet(session);
       setNote(
         session.mode === "passkey"
           ? "Passkey created. This browser can sign claim and redeem without a seed phrase."
           : "This device did not finish a platform passkey, so a demo passkey wallet was opened instead. Claim and redeem still run.",
       );
-    } catch {
-      setError("The passkey prompt failed. Try again, or use the demo wallet.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "The passkey prompt failed. Try again, or use the demo wallet.");
     } finally {
       setPending(false);
     }

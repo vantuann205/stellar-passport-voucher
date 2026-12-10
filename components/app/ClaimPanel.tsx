@@ -14,7 +14,9 @@ export function ClaimPanel({ campaignId }: { campaignId: string }) {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    const refresh = () => setState(loadState());
+    const refresh = () => {
+      loadState().then(setState).catch(() => setState({ wallet: null, campaigns: [], vouchers: [] }));
+    };
     refresh();
     return subscribe(refresh);
   }, []);
@@ -36,8 +38,7 @@ export function ClaimPanel({ campaignId }: { campaignId: string }) {
       return;
     }
     setPending(true);
-    await new Promise((resolve) => window.setTimeout(resolve, 700));
-    const result = claimVoucher(campaign.id);
+    const result = await claimVoucher(campaign.id, passport.handle);
     setPending(false);
     if (!result.ok) setError(result.error);
     else setMessage("Voucher claimed into the passkey wallet. Escrow stays locked until redeem.");
@@ -50,7 +51,7 @@ export function ClaimPanel({ campaignId }: { campaignId: string }) {
       ) : !campaign || !eligibility ? (
         <div className="kt-sticker max-w-xl rounded-[28px] bg-(--pink) p-6">
           <h1 className="kt-display text-4xl">Campaign not found</h1>
-          <p className="mt-3 font-medium">That drop is not in this browser. Open the campaign list or fund a new one.</p>
+          <p className="mt-3 font-medium">That drop is not in the ledger. Open the campaign list or fund a new one.</p>
           <a href="/campaigns" className="kt-btn mt-5 inline-block rounded-full bg-(--ink) px-5 py-3 font-extrabold text-(--paper)">
             Back to campaigns
           </a>
