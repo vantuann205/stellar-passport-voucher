@@ -1,78 +1,73 @@
-export interface PasskeySession {
+"use client";
+
+import { PasskeyKit } from "passkey-kit";
+import { IndexedDBStorage } from "passkey-kit/storage";
+import { STELLAR_NETWORK } from "@/lib/network";
+
+export interface DeployedWallet {
   label: string;
-  mode: "passkey" | "demo";
   contractId: string;
-  credentialId?: string;
+  credentialId: string;
+  creationTx: string;
 }
 
-const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+let kit: PasskeyKit | undefined;
 
-export function stellarContractId(): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(55));
-  let id = "C";
-  for (const byte of bytes) id += ALPHABET[byte % ALPHABET.length];
-  return id;
-}
-
-function bufferToBase64(buffer: ArrayBuffer) {
-  const bytes = new Uint8Array(buffer);
-  let binary = "";
-  for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary);
-}
-
-export async function createPasskeySession(): Promise<PasskeySession> {
-  const contractId = stellarContractId();
-  if (typeof window === "undefined" || !window.PublicKeyCredential) {
-    return { label: "Demo passkey", mode: "demo", contractId };
-  }
-
-  try {
-    const credential = (await navigator.credentials.create({
-      publicKey: {
-        challenge: crypto.getRandomValues(new Uint8Array(32)),
-        rp: { name: "PassportPerks" },
-        user: {
-          id: crypto.getRandomValues(new Uint8Array(16)),
-          name: "builder@passportperks.app",
-          displayName: "Stellar Builder",
-        },
-        pubKeyCredParams: [{ type: "public-key", alg: -7 }],
-        authenticatorSelection: {
-          residentKey: "preferred",
-          userVerification: "preferred",
-        },
-        timeout: 60000,
-        attestation: "none",
-      },
-    })) as PublicKeyCredential | null;
-
-    if (!credential) return { label: "Demo passkey", mode: "demo", contractId };
-    return {
-      label: "Passkey wallet",
-      mode: "passkey",
-      contractId,
-      credentialId: bufferToBase64(credential.rawId),
-    };
-  } catch {
-    return { label: "Demo passkey", mode: "demo", contractId };
-  }
-}
-
-export async function confirmPasskey(credentialId?: string): Promise<"passkey" | "demo"> {
-  if (typeof window === "undefined" || !window.PublicKeyCredential || !credentialId) return "demo";
-  try {
-    const raw = Uint8Array.from(atob(credentialId), (char) => char.charCodeAt(0));
-    const assertion = await navigator.credentials.get({
-      publicKey: {
-        challenge: crypto.getRandomValues(new Uint8Array(32)),
-        allowCredentials: [{ type: "public-key", id: raw }],
-        userVerification: "preferred",
-        timeout: 60000,
-      },
+function passkeyKit() {
+  if (typeof window === "undefined") throw new Error("Passkey Kit runs in the browser.");
+  if (!kit) {
+    kit = new PasskeyKit({
+      rpcUrl: STELLAR_NETWORK.rpcUrl,
+      networkPassphrase: STELLAR_NETWORK.passphrase,
+      walletWasmHash: STELLAR_NETWORK.walletWasmHash,
+      horizonUrl: STELLAR_NETWORK.horizonUrl,
+      storage: new IndexedDBStorage(),
+      timeoutInSeconds: 30,
     });
-    return assertion ? "passkey" : "demo";
-  } catch {
-    return "demo";
   }
+  return kit;
+}
+
+async function rejected(response: Response) {
+  const body = (await response.json()) as { error?: string; hash?: string };
+  if (!response.ok) throw new Error(body.error || "The smart wallet was not deployed.");
+  return body;
+}
+
+export async function createSmartWallet(): Promise<DeployedWallet> {
+  const account = passkeyKit();
+  const created = await account.createWallet("PassportPerks", "builder@passportperks.app", {
+    authenticatorSelection: {
+      authenticatorAttachment: "platform",
+      residentKey: "required",
+      userVerification: "preferred",
+    },
+  });
+
+  const submitted = await rejected(
+    await fetch("/api/wallets/deploy", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ signedTx: created.signedTx }),
+    }),
+  );
+  const creationTx = submitted.hash?.trim().toLowerCase() ?? "";
+  if (!/^[0-9a-f]{64}$/.test(creationTx)) throw new Error("The relayer did not return a transaction hash.");
+
+  await account.confirmWalletCreation(created, creationTx);
+  return {
+    label: "Passkey wallet",
+    contractId: created.contractId,
+    credentialId: created.keyIdBase64,
+    creationTx,
+  };
+}
+
+export async function unlockSmartWallet(credentialId: string, contractId: string) {
+  const account = passkeyKit();
+  const connected = await account.connectWallet({ keyId: credentialId });
+  if (connected.contractId !== contractId) {
+    throw new Error("This passkey belongs to a different smart wallet.");
+  }
+  return connected.contractId;
 }
