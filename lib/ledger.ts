@@ -1,4 +1,4 @@
-import { stellarContractId } from "@/lib/passkey";
+import { stellarContractId } from "@/lib/contract-id";
 import { sql } from "@/lib/db";
 
 export interface LedgerCampaign {
@@ -22,6 +22,8 @@ export interface LedgerWallet {
   mode: "passkey" | "demo";
   contractId: string;
   credentialId?: string;
+  creationTx?: string;
+  network?: string;
   usdc: number;
 }
 
@@ -41,6 +43,9 @@ export interface LedgerSession {
 
 const DB_ERRORS: Record<string, string> = {
   wallet_missing: "Create a passkey wallet before claiming.",
+  passkey_required: "This action needs the passkey smart wallet that was deployed on testnet.",
+  creation_unconfirmed: "The wallet deployment is not a successful testnet transaction.",
+  signer_unindexed: "The smart wallet deployed, but its passkey signer is not visible yet. Try again in a moment.",
   campaign_missing: "That campaign is not in the ledger.",
   campaign_closed: "This campaign is closed.",
   passport_missing: "That Passport profile is not in the ledger.",
@@ -91,6 +96,8 @@ function mapWallet(row: Record<string, unknown>): LedgerWallet {
     mode: row.mode === "passkey" ? "passkey" : "demo",
     contractId: String(row.contract_id),
     credentialId: row.credential_id ? String(row.credential_id) : undefined,
+    creationTx: row.creation_tx ? String(row.creation_tx) : undefined,
+    network: row.network ? String(row.network) : undefined,
     usdc: num(row.usdc_balance),
   };
 }
@@ -135,7 +142,7 @@ export async function getSession(contractId: string | null): Promise<LedgerSessi
   if (!contractId) return { wallet: null, campaigns, vouchers: [] };
 
   const db = sql();
-  const wallets = await db`SELECT label, mode, contract_id, credential_id, usdc_balance FROM wallets WHERE contract_id = ${contractId} LIMIT 1`;
+  const wallets = await db`SELECT label, mode, contract_id, credential_id, creation_tx, network, usdc_balance FROM wallets WHERE contract_id = ${contractId} LIMIT 1`;
   const wallet = wallets[0] ? mapWallet(wallets[0] as Record<string, unknown>) : null;
   if (!wallet) return { wallet: null, campaigns, vouchers: [] };
 
@@ -157,17 +164,34 @@ export async function upsertWallet(input: {
   mode: "passkey" | "demo";
   contractId: string;
   credentialId?: string;
+  creationTx?: string;
+  network?: string;
 }) {
   const rows = await sql()`
-    INSERT INTO wallets (label, mode, contract_id, credential_id)
-    VALUES (${input.label}, ${input.mode}, ${input.contractId}, ${input.credentialId ?? null})
+    INSERT INTO wallets (label, mode, contract_id, credential_id, creation_tx, network)
+    VALUES (${input.label}, ${input.mode}, ${input.contractId}, ${input.credentialId ?? null}, ${input.creationTx ?? null}, ${input.network ?? null})
     ON CONFLICT (contract_id) DO UPDATE
     SET label = EXCLUDED.label,
         mode = EXCLUDED.mode,
-        credential_id = COALESCE(EXCLUDED.credential_id, wallets.credential_id)
-    RETURNING label, mode, contract_id, credential_id, usdc_balance
+        credential_id = COALESCE(EXCLUDED.credential_id, wallets.credential_id),
+        creation_tx = COALESCE(EXCLUDED.creation_tx, wallets.creation_tx),
+        network = COALESCE(EXCLUDED.network, wallets.network)
+    RETURNING label, mode, contract_id, credential_id, creation_tx, network, usdc_balance
   `;
   return mapWallet(rows[0] as Record<string, unknown>);
+}
+
+export async function assertPasskeyWallet(contractId: string) {
+  const rows = await sql()`
+    SELECT mode, credential_id, creation_tx
+    FROM wallets
+    WHERE contract_id = ${contractId}
+    LIMIT 1
+  `;
+  const row = rows[0] as Record<string, unknown> | undefined;
+  if (!row || row.mode !== "passkey" || !row.credential_id || !row.creation_tx) {
+    throw new Error("passkey_required");
+  }
 }
 
 function slug(value: string) {
