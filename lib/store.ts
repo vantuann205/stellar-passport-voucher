@@ -1,13 +1,15 @@
 "use client";
 
 import type { Campaign } from "@/components/perks/data";
-import type { PasskeySession } from "@/lib/passkey";
+import type { DeployedWallet } from "@/lib/passkey";
 
 export interface WalletState {
   label: string;
   mode: "passkey" | "demo";
   contractId: string;
   credentialId?: string;
+  creationTx?: string;
+  network?: string;
   usdc: number;
 }
 
@@ -63,7 +65,7 @@ export function subscribe(listener: () => void) {
   };
 }
 
-export async function connectWallet(session: PasskeySession) {
+export async function connectWallet(session: DeployedWallet) {
   await readJson(await fetch("/api/wallets", {
     method: "POST",
     headers: { "content-type": "application/json" },
