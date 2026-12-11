@@ -26,9 +26,12 @@ CREATE TABLE wallets (
   mode text NOT NULL CHECK (mode IN ('passkey', 'demo')),
   contract_id text NOT NULL UNIQUE,
   credential_id text,
+  creation_tx text,
+  network text,
   usdc_balance numeric(12,2) NOT NULL DEFAULT 0 CHECK (usdc_balance >= 0),
   profile_id uuid REFERENCES passport_profiles(id),
-  created_at timestamptz NOT NULL DEFAULT now()
+  created_at timestamptz NOT NULL DEFAULT now(),
+  CHECK (mode <> 'passkey' OR (creation_tx IS NOT NULL AND network IS NOT NULL))
 );
 
 CREATE TABLE campaigns (
