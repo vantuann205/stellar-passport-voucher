@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { confirmPasskey } from "@/lib/passkey";
+import { unlockSmartWallet } from "@/lib/passkey";
 import { loadState, redeemVoucher, subscribe, type DemoState } from "@/lib/store";
 import { Frame, PageTitle } from "./Frame";
 
@@ -20,22 +20,20 @@ export function RedeemPanel() {
   }, []);
 
   async function onRedeem(voucherId: string) {
-    if (!state?.wallet) return;
+    if (!state?.wallet?.credentialId || !state.wallet.creationTx) return;
     setError("");
     setNote("");
     setPendingId(voucherId);
-    const mode = await confirmPasskey(state.wallet.credentialId);
-    const result = await redeemVoucher(voucherId);
-    setPendingId(null);
-    if (!result.ok) {
-      setError(result.error);
-      return;
+    try {
+      await unlockSmartWallet(state.wallet.credentialId, state.wallet.contractId);
+      const result = await redeemVoucher(voucherId);
+      if (!result.ok) setError(result.error);
+      else setNote(`${result.amount} USDC released from escrow and the voucher is used.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "The passkey prompt failed.");
+    } finally {
+      setPendingId(null);
     }
-    setNote(
-      mode === "passkey"
-        ? `${result.amount} USDC released from escrow and the voucher is used.`
-        : `${result.amount} USDC released with the demo passkey. The voucher cannot be used again.`,
-    );
   }
 
   const vouchers = state?.vouchers ?? [];

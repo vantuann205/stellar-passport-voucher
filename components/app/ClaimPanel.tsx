@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { BUILDER_PASSPORT, FRESH_PASSPORT } from "@/components/perks/data";
+import { unlockSmartWallet } from "@/lib/passkey";
 import { checkEligibility, escrowTotals, type PassportProfile } from "@/lib/rules";
 import { claimVoucher, loadState, subscribe, type DemoState } from "@/lib/store";
 import { Frame, PageTitle } from "./Frame";
@@ -29,7 +30,7 @@ export function ClaimPanel({ campaignId }: { campaignId: string }) {
     if (!campaign || !eligibility) return;
     setError("");
     setMessage("");
-    if (!state?.wallet) {
+    if (!state?.wallet?.credentialId || !state.wallet.creationTx) {
       setError("Create a passkey wallet first.");
       return;
     }
@@ -38,10 +39,16 @@ export function ClaimPanel({ campaignId }: { campaignId: string }) {
       return;
     }
     setPending(true);
-    const result = await claimVoucher(campaign.id, passport.handle);
-    setPending(false);
-    if (!result.ok) setError(result.error);
-    else setMessage("Voucher claimed into the passkey wallet. Escrow stays locked until redeem.");
+    try {
+      await unlockSmartWallet(state.wallet.credentialId, state.wallet.contractId);
+      const result = await claimVoucher(campaign.id, passport.handle);
+      if (!result.ok) setError(result.error);
+      else setMessage("Voucher claimed into the passkey wallet. Escrow stays locked until redeem.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "The passkey prompt failed.");
+    } finally {
+      setPending(false);
+    }
   }
 
   return (
