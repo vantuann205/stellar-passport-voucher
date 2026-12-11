@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { confirmPasskey, createPasskeySession } from "@/lib/passkey";
+import { createSmartWallet, unlockSmartWallet } from "@/lib/passkey";
 import { connectWallet, disconnectWallet, loadState, subscribe, type DemoState } from "@/lib/store";
 import { Frame, PageTitle } from "./Frame";
 
@@ -24,44 +24,50 @@ export function WalletPanel() {
     setNote("");
     setPending(true);
     try {
-      const session = await createPasskeySession();
+      const session = await createSmartWallet();
       await connectWallet(session);
-      setNote(
-        session.mode === "passkey"
-          ? "Passkey created. This browser can sign claim and redeem without a seed phrase."
-          : "This device did not finish a platform passkey, so a demo passkey wallet was opened instead. Claim and redeem still run.",
-      );
+      setNote("Smart wallet deployed on Stellar testnet. This passkey can authorize claim and redeem.");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "The passkey prompt failed. Try again, or use the demo wallet.");
+      setError(err instanceof Error ? err.message : "The passkey prompt failed.");
     } finally {
       setPending(false);
     }
   }
 
   async function onConfirm() {
-    if (!state?.wallet) return;
+    if (!state?.wallet?.credentialId) return;
     setPending(true);
     setError("");
-    const mode = await confirmPasskey(state.wallet.credentialId);
-    setPending(false);
-    setNote(mode === "passkey" ? "Passkey confirmed." : "Demo confirmation accepted for this browser.");
+    try {
+      await unlockSmartWallet(state.wallet.credentialId, state.wallet.contractId);
+      setNote("Passkey confirmed for this smart wallet.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "The passkey prompt failed.");
+    } finally {
+      setPending(false);
+    }
   }
 
   const wallet = state?.wallet;
+  const deployed = wallet?.mode === "passkey" && Boolean(wallet.creationTx);
 
   return (
     <Frame>
       <PageTitle
         kicker="Passkey Kit"
         title="A wallet from one tap."
-        body="Face ID, fingerprint, or a device PIN creates the smart wallet. No extension and no 12-word phrase. Fees on claim and redeem are sponsored."
+        body="Windows Hello PIN, fingerprint, or Face ID deploys a Soroban smart wallet. No extension and no 12-word phrase. The testnet relayer pays the fee."
       />
 
       {!state ? (
         <p className="mt-8 font-bold">Opening the wallet…</p>
-      ) : !wallet ? (
+      ) : !deployed ? (
         <div className="kt-sticker mt-8 max-w-xl rounded-[28px] bg-white p-6">
-          <p className="font-medium">No wallet in this browser yet. Create one, then claim a drop.</p>
+          <p className="font-medium">
+            {wallet
+              ? "The saved wallet was not deployed by Passkey Kit. Create a testnet smart wallet with the passkey on this device."
+              : "No smart wallet on this device yet. Create one, then claim a drop."}
+          </p>
           {error && <p role="alert" className="mt-4 rounded-2xl bg-(--pink) px-4 py-3 font-bold">{error}</p>}
           <button type="button" onClick={onCreate} disabled={pending} className="kt-btn mt-5 rounded-full bg-(--ink) px-6 py-3 font-extrabold text-(--paper) disabled:opacity-70">
             {pending ? "Waiting for the authenticator…" : "Create passkey wallet"}
@@ -72,10 +78,11 @@ export function WalletPanel() {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-2xl font-black">{wallet.label}</h2>
             <span className="rounded-full border-2 border-(--ink) bg-(--mint) px-3 py-1 text-sm font-black">
-              {wallet.mode === "passkey" ? "Platform passkey" : "Demo passkey"}
+              Testnet smart wallet
             </span>
           </div>
           <p className="mt-3 text-sm font-bold break-all opacity-70">{wallet.contractId}</p>
+          <p className="mt-2 text-sm font-semibold break-all opacity-60">Deploy tx {wallet.creationTx}</p>
           <p className="mt-5 text-5xl font-black">{wallet.usdc.toFixed(2)} USDC</p>
           <p className="font-semibold opacity-70">Released from redeemed vouchers</p>
           <p className="mt-4 font-bold">{state.vouchers.length} voucher{state.vouchers.length === 1 ? "" : "s"} in this wallet</p>
