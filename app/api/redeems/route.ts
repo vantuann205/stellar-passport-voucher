@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { ledgerError, redeemRecord } from "@/lib/ledger";
+import { assertPasskeyWallet, ledgerError, redeemRecord } from "@/lib/ledger";
 
 export async function POST(request: Request) {
   try {
@@ -9,6 +9,7 @@ export async function POST(request: Request) {
     if (!contractId || !voucherId) {
       return NextResponse.json({ error: "Redeem needs a wallet and a voucher." }, { status: 400 });
     }
+    await assertPasskeyWallet(contractId);
     const amount = await redeemRecord(contractId, voucherId);
     return NextResponse.json({ ok: true, amount });
   } catch (error) {

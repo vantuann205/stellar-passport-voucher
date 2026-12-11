@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { claimRecord, ledgerError } from "@/lib/ledger";
+import { assertPasskeyWallet, claimRecord, ledgerError } from "@/lib/ledger";
 
 export async function POST(request: Request) {
   try {
@@ -14,6 +14,7 @@ export async function POST(request: Request) {
     if (!contractId || !campaignId || !passportHandle) {
       return NextResponse.json({ error: "Claim needs a wallet, a campaign, and a Passport handle." }, { status: 400 });
     }
+    await assertPasskeyWallet(contractId);
     const voucher = await claimRecord(contractId, campaignId, passportHandle);
     return NextResponse.json({ ok: true, voucher });
   } catch (error) {
