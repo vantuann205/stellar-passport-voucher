@@ -107,9 +107,11 @@ export function CreateCampaignForm() {
           <input type="checkbox" checked={form.requiresGithub} onChange={(e) => update("requiresGithub", e.target.checked)} className="h-5 w-5 accent-(--ink)" />
           Require a verified GitHub profile
         </label>
-        <p className="rounded-2xl bg-(--mint-soft) px-4 py-3 font-extrabold">
-          Escrow deposit: {Number.isFinite(budget) ? budget : 0} USDC
-        </p>
+        <div className="rounded-[22px] border-[2.5px] border-(--ink) bg-(--mint) px-5 py-4">
+          <p className="text-sm font-extrabold tracking-[0.12em] uppercase">Locked on publish</p>
+          <p className="kt-display mt-1 text-5xl leading-none">{Number.isFinite(budget) ? budget : 0} USDC</p>
+          <p className="mt-2 font-semibold">{form.supply || 0} vouchers × {form.voucherValue || 0} USDC</p>
+        </div>
         {error && (
           <p role="alert" className="rounded-2xl bg-(--pink) px-4 py-3 font-bold">
             {error}
