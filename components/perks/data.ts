@@ -18,10 +18,9 @@ export const COLORS = {
 };
 
 export const NAV_LINKS = [
-  { href: "/campaigns", label: "Campaigns" },
-  { href: "/#escrow", label: "Escrow" },
-  { href: "/wallet", label: "Wallet" },
-  { href: "/#plans", label: "Issuers" },
+  { href: "/#product", label: "Product" },
+  { href: "/#sponsors", label: "Sponsors" },
+  { href: "/#notes", label: "Notes" },
 ];
 
 export interface DisplayAsset {
