@@ -102,7 +102,7 @@ export function EscrowDemo() {
 
   return (
     <section id="product" className="relative overflow-hidden bg-(--paper) px-5 pt-28 pb-12 sm:px-8 lg:px-12">
-      <div className="mx-auto grid max-w-6xl items-center gap-14 lg:grid-cols-[0.9fr_1.1fr] lg:gap-16">
+      <div className="mx-auto grid max-w-6xl items-center gap-8 lg:grid-cols-[0.9fr_1.1fr] lg:gap-10">
         <div>
           <Reveal>
             <SectionKicker>Claim</SectionKicker>
@@ -111,12 +111,12 @@ export function EscrowDemo() {
               <br />
               in one tap.
             </h2>
-            <p className="mt-5 max-w-md text-lg leading-snug font-medium opacity-80">
-              Pick a drop, pass the Passport gate, and watch one milestone leave escrow. The voucher is marked used in the same step. Press it.
+            <p className="mt-4 max-w-md text-lg leading-snug font-medium opacity-80">
+              Pick a drop. One tap moves a milestone from escrow into the wallet.
             </p>
           </Reveal>
 
-          <ol className="mt-10 flex flex-col gap-3" aria-label="Voucher status">
+          <ol className="mt-6 flex flex-col gap-3" aria-label="Voucher status">
             {STEPS.map(({ key, label, Icon }, i) => {
               const on = reached(key);
               return (
@@ -148,7 +148,7 @@ export function EscrowDemo() {
           </ol>
         </div>
 
-        <div ref={stageRef} className="relative min-h-[540px] rounded-[36px] border-[2.5px] border-(--ink) bg-(--lilac-soft) p-5 sm:p-8">
+        <div ref={stageRef} className="relative min-h-[440px] rounded-[36px] border-[2.5px] border-(--ink) bg-(--lilac-soft) p-5 sm:p-6">
           <div aria-hidden="true" className="kt-dots absolute inset-0 rounded-[34px] opacity-70" />
 
           <motion.div
@@ -195,7 +195,7 @@ export function EscrowDemo() {
             })}
           </div>
 
-          <div className="relative z-10 mt-6 h-[300px]">
+          <div className="relative z-10 mt-5 h-[220px]">
             <AnimatePresence mode="popLayout">
               {phase === "draft" || phase === "sending" ? (
                 <motion.div
