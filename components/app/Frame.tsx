@@ -9,7 +9,7 @@ export function Frame({ children }: { children: ReactNode }) {
     <div className="kt-root min-h-screen bg-(--paper)">
       <PerksStyles />
       <Nav />
-      <main className="mx-auto max-w-6xl px-5 pt-40 pb-24">{children}</main>
+      <main className="mx-auto max-w-6xl px-5 pt-32 pb-16 sm:pt-36">{children}</main>
     </div>
   );
 }
