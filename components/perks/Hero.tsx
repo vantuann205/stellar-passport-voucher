@@ -120,7 +120,7 @@ export function Hero() {
                 Create passkey
               </a>
             </Magnetic>
-            <a href="#claim" className="kt-btn group inline-flex items-center gap-2 rounded-full bg-(--paper) px-6 py-4 text-lg font-extrabold">
+            <a href="#product" className="kt-btn group inline-flex items-center gap-2 rounded-full bg-(--paper) px-6 py-4 text-lg font-extrabold">
               Watch a release
               <ArrowDown className="h-5 w-5 transition-transform duration-300 group-hover:translate-y-0.5" strokeWidth={2.75} />
             </a>

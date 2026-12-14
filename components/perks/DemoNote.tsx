@@ -30,15 +30,15 @@ export function DemoNote() {
   if (!visible) return null;
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-4 z-[60] flex justify-center px-3 sm:bottom-6">
+    <div className="pointer-events-none fixed right-3 bottom-4 z-30 flex justify-end sm:right-6 sm:bottom-6">
       <motion.div
-        className="kt-sticker-sm pointer-events-auto flex max-w-xl items-center gap-1 rounded-full bg-(--butter) py-1 pr-1 pl-4 text-[14px] font-semibold text-(--ink)"
+        className="kt-sticker-sm pointer-events-auto flex max-w-[17rem] items-center gap-1 rounded-full bg-(--butter) py-1 pr-1 pl-4 text-[14px] font-semibold text-(--ink) sm:max-w-sm"
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.5, delay: 1.4, ease: EASE_OUT }}
       >
         <a href="/campaigns" className="group flex items-center gap-2 rounded-full py-1.5 pr-1">
-          <span>Testnet passkey wallet. Campaign balances live in the ledger.</span>
+          <span>Testnet wallet. Balances live in the ledger.</span>
           <span aria-hidden="true" className="transition-transform duration-300 group-hover:translate-x-0.5">
             &rarr;
           </span>

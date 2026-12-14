@@ -21,7 +21,7 @@ const LINKS = [
   ]},
   { title: "Help", items: [
     { label: "FAQ", href: "/#faq" },
-    { label: "Claim demo", href: "/#claim" },
+    { label: "Claim demo", href: "/#product" },
     { label: "Treasury", href: "/#assets" },
     { label: "Passkey", href: "/wallet" },
   ]},
@@ -146,7 +146,7 @@ export function Footer() {
 
       <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 border-t border-(--paper)/15 py-6 text-sm font-semibold opacity-70">
         <span className="flex items-center gap-2">
-          <PassportMark className="h-5 w-5" /> © 2026 PassportPerks. Demo balances live in this browser until mainnet escrow is connected.
+          <PassportMark className="h-5 w-5" /> © 2026 PassportPerks. Passkey wallets deploy on Stellar testnet.
         </span>
         <span>Built for Stellar Passport builders.</span>
       </div>

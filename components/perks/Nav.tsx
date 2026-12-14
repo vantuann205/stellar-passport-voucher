@@ -8,8 +8,8 @@ import { Magnetic, PassportMark } from "./ui";
 
 function hashView() {
   const hash = window.location.hash.replace("#", "");
-  if (hash === "sponsors" || hash === "notes") return hash;
-  return "product";
+  if (hash === "product" || hash === "sponsors" || hash === "notes") return hash;
+  return "";
 }
 
 export function Nav() {
@@ -27,7 +27,7 @@ export function Nav() {
     return () => window.removeEventListener("hashchange", read);
   }, [pathname]);
 
-  const current = (href: string) => pathname === "/" && href.endsWith(`#${view}`);
+  const current = (href: string) => pathname === "/" && view !== "" && href.endsWith(`#${view}`);
 
   return (
     <motion.header

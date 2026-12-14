@@ -101,8 +101,8 @@ export function EscrowDemo() {
   const reached = (p: Phase) => ORDER.indexOf(phase) >= ORDER.indexOf(p);
 
   return (
-    <section id="product" className="relative overflow-hidden bg-(--paper) px-5 pt-28 pb-12 sm:px-8 lg:px-12">
-      <div className="mx-auto grid max-w-6xl items-center gap-8 lg:grid-cols-[0.9fr_1.1fr] lg:gap-10">
+    <section id="product" className="relative overflow-hidden bg-(--paper) px-5 py-24 sm:px-8 sm:py-32 lg:px-12">
+      <div className="mx-auto grid max-w-6xl items-center gap-14 lg:grid-cols-[0.9fr_1.1fr] lg:gap-16">
         <div>
           <Reveal>
             <SectionKicker>Claim</SectionKicker>
@@ -116,7 +116,7 @@ export function EscrowDemo() {
             </p>
           </Reveal>
 
-          <ol className="mt-6 flex flex-col gap-3" aria-label="Voucher status">
+          <ol className="mt-10 flex flex-col gap-3" aria-label="Voucher status">
             {STEPS.map(({ key, label, Icon }, i) => {
               const on = reached(key);
               return (
@@ -148,7 +148,7 @@ export function EscrowDemo() {
           </ol>
         </div>
 
-        <div ref={stageRef} className="relative min-h-[440px] rounded-[36px] border-[2.5px] border-(--ink) bg-(--lilac-soft) p-5 sm:p-6">
+        <div ref={stageRef} className="relative rounded-[36px] border-[2.5px] border-(--ink) bg-(--lilac-soft) p-5 sm:p-8">
           <div aria-hidden="true" className="kt-dots absolute inset-0 rounded-[34px] opacity-70" />
 
           <motion.div
@@ -195,7 +195,7 @@ export function EscrowDemo() {
             })}
           </div>
 
-          <div className="relative z-10 mt-5 h-[220px]">
+          <div className="relative z-10 mt-6 flex min-h-[220px] items-center justify-center">
             <AnimatePresence mode="popLayout">
               {phase === "draft" || phase === "sending" ? (
                 <motion.div
@@ -238,9 +238,9 @@ export function EscrowDemo() {
                   initial={{ opacity: 0, scale: 0.8 }}
                   animate={{ opacity: 1, scale: 1 }}
                   transition={{ type: "spring", stiffness: 300, damping: 18 }}
-                  className="grid h-full place-items-center"
+                  className="flex w-full justify-center"
                 >
-                  <div className="text-center">
+                  <div className="w-full max-w-[420px] text-center">
                     <motion.div
                       className="mx-auto grid h-28 w-28 place-items-center rounded-full border-[2.5px] border-(--ink)"
                       animate={{ backgroundColor: phase === "released" ? "#93EDC3" : "#FFF5EA", rotate: phase === "released" ? 0 : 360 }}
@@ -266,7 +266,7 @@ export function EscrowDemo() {
                           initial={{ opacity: 0, y: 30, rotate: 8, scale: 0.6 }}
                           animate={{ opacity: 1, y: 0, rotate: -3, scale: 1 }}
                           transition={{ type: "spring", stiffness: 380, damping: 15, delay: 0.55 }}
-                          className="kt-sticker mt-4 inline-flex items-center gap-3 rounded-[18px] bg-(--butter) px-4 py-2.5 text-left"
+                          className="kt-sticker mx-auto mt-4 flex w-full max-w-sm items-center gap-3 rounded-[18px] bg-(--butter) px-4 py-2.5 text-left"
                         >
                           <span className="grid h-8 w-8 place-items-center rounded-full border-2 border-(--ink) bg-(--paper) text-sm font-black">1×</span>
                           <span className="text-sm leading-tight font-bold">
@@ -282,7 +282,7 @@ export function EscrowDemo() {
             </AnimatePresence>
           </div>
 
-          <div className="relative z-10 mt-4 flex justify-center">
+          <div className="relative z-20 mt-8 flex justify-center">
             <Magnetic>
               {phase === "released" ? (
                 <button type="button" onClick={reset} className="kt-btn rounded-full bg-(--paper) px-7 py-4 text-lg font-extrabold">

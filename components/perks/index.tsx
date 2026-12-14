@@ -1,33 +1,25 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef } from "react";
 import { MotionConfig } from "motion/react";
 import { PerksStyles } from "./ui";
 import { Nav } from "./Nav";
+import { Hero } from "./Hero";
 import { EscrowDemo } from "./EscrowDemo";
 import { Sponsors } from "./Sponsors";
 import { Notes } from "./Notes";
+import { Assets } from "./Assets";
+import { EscrowPot } from "./EscrowPot";
+import { PhoneTour } from "./PhoneTour";
+import { StickerWall } from "./StickerWall";
+import { Pricing } from "./Pricing";
+import { Faq } from "./Faq";
+import { Footer } from "./Footer";
 import { StringTrail } from "./StringTrail";
 import { DemoNote } from "./DemoNote";
 
-type HomeView = "product" | "sponsors" | "notes";
-
-function viewFromHash(): HomeView {
-  const hash = window.location.hash.replace("#", "");
-  if (hash === "sponsors" || hash === "notes") return hash;
-  return "product";
-}
-
 export default function PassportPerks() {
   const rootRef = useRef<HTMLDivElement>(null);
-  const [view, setView] = useState<HomeView>("product");
-
-  useEffect(() => {
-    const read = () => setView(viewFromHash());
-    read();
-    window.addEventListener("hashchange", read);
-    return () => window.removeEventListener("hashchange", read);
-  }, []);
 
   return (
     <MotionConfig reducedMotion="user">
@@ -35,18 +27,18 @@ export default function PassportPerks() {
         <PerksStyles />
         <Nav />
         <main>
-          {view === "product" && <EscrowDemo />}
-          {view === "sponsors" && <Sponsors />}
-          {view === "notes" && <Notes />}
+          <Hero />
+          <EscrowDemo />
+          <Sponsors />
+          <Notes />
+          <Assets />
+          <EscrowPot />
+          <PhoneTour />
+          <StickerWall />
+          <Pricing />
+          <Faq />
         </main>
-        <footer className="border-t-[2.5px] border-(--ink)/15 px-5 py-5 text-sm font-semibold sm:px-8">
-          <p className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3">
-            <span>Stellar testnet · passkey wallet</span>
-            <a href="/campaigns" className="underline-offset-4 hover:underline">
-              Open the live drops
-            </a>
-          </p>
-        </footer>
+        <Footer />
         <StringTrail rootRef={rootRef} />
         <DemoNote />
       </div>
