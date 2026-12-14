@@ -52,7 +52,19 @@ export function CampaignBoard() {
                   </span>
                 </div>
                 <p className="mt-3 font-medium opacity-80">{campaign.summary}</p>
-                <dl className="mt-5 grid grid-cols-3 gap-2 text-sm font-bold">
+                <div className="mt-4">
+                  <div className="mb-1.5 flex justify-between text-sm font-extrabold">
+                    <span>{campaign.claimed} claimed</span>
+                    <span>{left} left</span>
+                  </div>
+                  <div className="h-3 overflow-hidden rounded-full border-2 border-(--ink) bg-(--paper)">
+                    <div
+                      className="h-full bg-(--tang)"
+                      style={{ width: `${campaign.supply === 0 ? 0 : Math.min(100, (campaign.claimed / campaign.supply) * 100)}%` }}
+                    />
+                  </div>
+                </div>
+                <dl className="mt-4 grid grid-cols-3 gap-2 text-sm font-bold">
                   <div className="rounded-2xl bg-(--lilac-soft) px-3 py-2">
                     <dt className="opacity-60">Left</dt>
                     <dd>{left}</dd>
