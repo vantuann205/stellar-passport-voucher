@@ -1,15 +1,33 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
 import { motion, useMotionValueEvent, useScroll } from "motion/react";
 import { EASE_OUT, NAV_LINKS } from "./data";
 import { Magnetic, PassportMark } from "./ui";
 
+function hashView() {
+  const hash = window.location.hash.replace("#", "");
+  if (hash === "sponsors" || hash === "notes") return hash;
+  return "product";
+}
+
 export function Nav() {
+  const pathname = usePathname();
   const { scrollY } = useScroll();
   const [scrolled, setScrolled] = useState(false);
   const [hovered, setHovered] = useState<string | null>(null);
+  const [view, setView] = useState("product");
   useMotionValueEvent(scrollY, "change", (v) => setScrolled(v > 40));
+
+  useEffect(() => {
+    const read = () => setView(hashView());
+    read();
+    window.addEventListener("hashchange", read);
+    return () => window.removeEventListener("hashchange", read);
+  }, [pathname]);
+
+  const current = (href: string) => pathname === "/" && href.endsWith(`#${view}`);
 
   return (
     <motion.header
@@ -33,15 +51,16 @@ export function Nav() {
           <ul className="hidden items-center gap-1 md:flex" onPointerLeave={() => setHovered(null)}>
             {NAV_LINKS.map((link) => (
               <li key={link.href} className="relative">
-                {hovered === link.href && (
+                {(hovered === link.href || current(link.href)) && (
                   <motion.span
-                    layoutId="kt-nav-hover"
+                    layoutId={hovered === link.href ? "kt-nav-hover" : "kt-nav-current"}
                     className="absolute inset-0 rounded-full border-2 border-(--ink) bg-(--butter)"
                     transition={{ type: "spring", stiffness: 420, damping: 32 }}
                   />
                 )}
                 <a
                   href={link.href}
+                  aria-current={current(link.href) ? "page" : undefined}
                   onPointerEnter={() => setHovered(link.href)}
                   className="relative block rounded-full px-4 py-2 text-[15px] font-bold"
                 >
@@ -66,7 +85,13 @@ export function Nav() {
         <ul className="mt-2 flex gap-2 overflow-x-auto pb-1 md:hidden">
           {NAV_LINKS.map((link) => (
             <li key={link.href}>
-              <a href={link.href} className="kt-sticker-sm inline-block rounded-full bg-(--paper) px-3 py-1.5 text-sm font-extrabold whitespace-nowrap">
+              <a
+                href={link.href}
+                aria-current={current(link.href) ? "page" : undefined}
+                className={`kt-sticker-sm inline-block rounded-full px-3 py-1.5 text-sm font-extrabold whitespace-nowrap ${
+                  current(link.href) ? "bg-(--butter)" : "bg-(--paper)"
+                }`}
+              >
                 {link.label}
               </a>
             </li>
