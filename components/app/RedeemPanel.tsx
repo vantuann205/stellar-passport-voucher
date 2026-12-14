@@ -70,11 +70,16 @@ export function RedeemPanel() {
             const campaign = state.campaigns.find((item) => item.id === voucher.campaignId);
             const used = voucher.status === "redeemed";
             return (
-              <li key={voucher.id} className="kt-sticker flex flex-wrap items-center justify-between gap-4 rounded-[28px] bg-white p-5">
+              <li key={voucher.id} className={`kt-sticker flex flex-wrap items-center justify-between gap-4 rounded-[28px] p-5 ${used ? "bg-(--paper)" : "bg-white"}`}>
                 <div>
                   <p className="text-sm font-extrabold tracking-[0.12em] uppercase opacity-60">{campaign?.project ?? "Campaign"}</p>
                   <h2 className="text-2xl font-black">{campaign?.name ?? "Voucher"}</h2>
-                  <p className="mt-1 font-semibold opacity-70">{used ? "Used" : "Ready"} · {campaign?.voucherValue ?? 0} USDC</p>
+                  <p className="mt-2">
+                    <span className={`rounded-full border-2 border-(--ink) px-3 py-1 text-sm font-black ${used ? "bg-(--paper)" : "bg-(--mint)"}`}>
+                      {used ? "Used" : "Ready"}
+                    </span>
+                    <span className="ml-2 font-extrabold">{campaign?.voucherValue ?? 0} USDC</span>
+                  </p>
                 </div>
                 <button
                   type="button"
