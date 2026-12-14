@@ -95,6 +95,21 @@ export function ClaimPanel({ campaignId }: { campaignId: string }) {
               <p className="mt-4 text-sm font-semibold">
                 Badges: {passport.badges.length ? passport.badges.join(", ") : "none"}
               </p>
+              <ul className="mt-4 flex flex-wrap gap-2">
+                <li className={`rounded-full border-2 border-(--ink) px-3 py-1 text-sm font-extrabold ${passport.score >= campaign.minScore ? "bg-(--mint)" : "bg-(--pink)"}`}>
+                  {passport.score}/{campaign.minScore} score
+                </li>
+                {campaign.requiresGithub && (
+                  <li className={`rounded-full border-2 border-(--ink) px-3 py-1 text-sm font-extrabold ${passport.githubVerified ? "bg-(--mint)" : "bg-(--pink)"}`}>
+                    {passport.githubVerified ? "GitHub verified" : "GitHub missing"}
+                  </li>
+                )}
+                {campaign.requiresBadge && (
+                  <li className={`rounded-full border-2 border-(--ink) px-3 py-1 text-sm font-extrabold ${passport.badges.includes(campaign.requiresBadge) ? "bg-(--mint)" : "bg-(--pink)"}`}>
+                    {campaign.requiresBadge}
+                  </li>
+                )}
+              </ul>
               <ul className="mt-4 space-y-2">
                 {eligibility.ok ? (
                   <li className="rounded-2xl bg-(--mint) px-4 py-3 font-extrabold">Eligible. This profile can claim one voucher.</li>
