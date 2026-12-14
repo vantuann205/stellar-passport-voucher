@@ -39,8 +39,13 @@ export default function PassportPerks() {
           {view === "sponsors" && <Sponsors />}
           {view === "notes" && <Notes />}
         </main>
-        <footer className="px-5 pb-8 text-sm font-semibold opacity-60 sm:px-8">
-          <p className="mx-auto max-w-6xl">PassportPerks · Stellar testnet passkey wallet · budget ledger in Neon</p>
+        <footer className="border-t-[2.5px] border-(--ink)/15 px-5 py-5 text-sm font-semibold sm:px-8">
+          <p className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3">
+            <span>Stellar testnet · passkey wallet</span>
+            <a href="/campaigns" className="underline-offset-4 hover:underline">
+              Open the live drops
+            </a>
+          </p>
         </footer>
         <StringTrail rootRef={rootRef} />
         <DemoNote />
