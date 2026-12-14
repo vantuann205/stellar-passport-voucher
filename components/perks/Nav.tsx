@@ -1,19 +1,33 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { motion, useMotionValueEvent, useScroll } from "motion/react";
-import { EASE_OUT, NAV_LINKS } from "./data";
+import { EASE_OUT, NAV_LINKS, STORY_LINKS } from "./data";
 import { Magnetic, PassportMark } from "./ui";
 
 export function Nav() {
   const pathname = usePathname();
+  const onHome = pathname === "/";
+  const links = onHome ? STORY_LINKS : NAV_LINKS;
   const { scrollY } = useScroll();
   const [scrolled, setScrolled] = useState(false);
   const [hovered, setHovered] = useState<string | null>(null);
+  const [hash, setHash] = useState("");
   useMotionValueEvent(scrollY, "change", (v) => setScrolled(v > 40));
 
-  const current = (href: string) => (href === "/campaigns" ? pathname.startsWith("/campaigns") : pathname === href);
+  useEffect(() => {
+    const read = () => setHash(window.location.hash);
+    read();
+    window.addEventListener("hashchange", read);
+    return () => window.removeEventListener("hashchange", read);
+  }, [pathname]);
+
+  const current = (href: string) => {
+    if (onHome) return href === `/${hash}`;
+    if (href === "/campaigns") return pathname.startsWith("/campaigns");
+    return pathname === href;
+  };
 
   return (
     <motion.header
@@ -34,8 +48,8 @@ export function Nav() {
             <span className="kt-display text-[1.7rem] leading-none">perks</span>
           </a>
 
-          <ul className="hidden items-center gap-0.5 md:flex" onPointerLeave={() => setHovered(null)}>
-            {NAV_LINKS.map((link) => (
+          <ul className={`hidden items-center gap-0.5 ${onHome ? "lg:flex" : "md:flex"}`} onPointerLeave={() => setHovered(null)}>
+            {links.map((link) => (
               <li key={link.href} className="relative">
                 {(hovered === link.href || current(link.href)) && (
                   <motion.span
@@ -48,7 +62,7 @@ export function Nav() {
                   href={link.href}
                   aria-current={current(link.href) ? "page" : undefined}
                   onPointerEnter={() => setHovered(link.href)}
-                  className="relative block rounded-full px-4 py-2 text-[15px] font-bold"
+                  className="relative block rounded-full px-3 py-2 text-sm font-bold"
                 >
                   {link.label}
                 </a>
@@ -58,15 +72,18 @@ export function Nav() {
 
           <div className="flex items-center gap-2">
             <Magnetic>
-              <a href="/campaigns/new" className="kt-btn rounded-full bg-(--ink) px-5 py-2.5 text-[15px] font-extrabold text-(--paper)">
-                Fund a campaign
+              <a
+                href={onHome ? "/campaigns" : "/campaigns/new"}
+                className="kt-btn rounded-full bg-(--ink) px-5 py-2.5 text-[15px] font-extrabold text-(--paper)"
+              >
+                {onHome ? "Launch app" : "Fund a campaign"}
               </a>
             </Magnetic>
           </div>
         </div>
 
-        <ul className="mt-2 flex gap-2 overflow-x-auto pb-1 md:hidden">
-          {NAV_LINKS.map((link) => (
+        <ul className={`mt-2 flex gap-2 overflow-x-auto pb-1 ${onHome ? "lg:hidden" : "md:hidden"}`}>
+          {links.map((link) => (
             <li key={link.href}>
               <a
                 href={link.href}

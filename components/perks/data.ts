@@ -26,9 +26,9 @@ export const NAV_LINKS = [
 export const STORY_LINKS = [
   { href: "/#sponsors", label: "Sponsors" },
   { href: "/#escrow", label: "Escrow" },
-  { href: "/#flow", label: "Flow" },
-  { href: "/#plans", label: "Plans" },
-  { href: "/#notes", label: "Notes" },
+  { href: "/#flow", label: "How it works" },
+  { href: "/#plans", label: "Pricing" },
+  { href: "/#notes", label: "FAQ" },
 ];
 
 export interface DisplayAsset {

@@ -16,11 +16,11 @@ const LINKS = [
   { title: "Story", items: [
     { label: "Sponsors", href: "/#sponsors" },
     { label: "Escrow", href: "/#escrow" },
-    { label: "Flow", href: "/#flow" },
-    { label: "Plans", href: "/#plans" },
+    { label: "How it works", href: "/#flow" },
+    { label: "Pricing", href: "/#plans" },
   ]},
   { title: "Help", items: [
-    { label: "Notes", href: "/#notes" },
+    { label: "FAQ", href: "/#notes" },
     { label: "Claim demo", href: "/#product" },
     { label: "Home", href: "/" },
     { label: "Passkey", href: "/wallet" },
