@@ -18,7 +18,12 @@ export const COLORS = {
 };
 
 export const NAV_LINKS = [
-  { href: "/#product", label: "Product" },
+  { href: "/campaigns", label: "Campaigns" },
+  { href: "/wallet", label: "Wallet" },
+  { href: "/redeem", label: "Redeem" },
+];
+
+export const STORY_LINKS = [
   { href: "/#sponsors", label: "Sponsors" },
   { href: "/#escrow", label: "Escrow" },
   { href: "/#flow", label: "Flow" },

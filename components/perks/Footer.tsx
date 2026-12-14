@@ -7,22 +7,22 @@ import { EASE_OUT } from "./data";
 import { FlyingVoucher, Magnetic, PassportMark } from "./ui";
 
 const LINKS = [
-  { title: "Product", items: [
+  { title: "Use", items: [
     { label: "Campaigns", href: "/campaigns" },
-    { label: "Escrow", href: "/#escrow" },
     { label: "Wallet", href: "/wallet" },
     { label: "Redeem", href: "/redeem" },
+    { label: "Fund a campaign", href: "/campaigns/new" },
   ]},
-  { title: "Issuers", items: [
-    { label: "New drop", href: "/campaigns/new" },
+  { title: "Story", items: [
+    { label: "Sponsors", href: "/#sponsors" },
+    { label: "Escrow", href: "/#escrow" },
     { label: "Flow", href: "/#flow" },
     { label: "Plans", href: "/#plans" },
-    { label: "Builders", href: "/#flow" },
   ]},
   { title: "Help", items: [
-    { label: "FAQ", href: "/#notes" },
+    { label: "Notes", href: "/#notes" },
     { label: "Claim demo", href: "/#product" },
-    { label: "Treasury", href: "/#escrow" },
+    { label: "Home", href: "/" },
     { label: "Passkey", href: "/wallet" },
   ]},
 ];

@@ -1,34 +1,19 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { usePathname } from "next/navigation";
 import { motion, useMotionValueEvent, useScroll } from "motion/react";
 import { EASE_OUT, NAV_LINKS } from "./data";
 import { Magnetic, PassportMark } from "./ui";
-
-const VIEWS = ["product", "sponsors", "escrow", "flow", "plans", "notes"];
-
-function hashView() {
-  const hash = window.location.hash.replace("#", "");
-  return VIEWS.includes(hash) ? hash : "product";
-}
 
 export function Nav() {
   const pathname = usePathname();
   const { scrollY } = useScroll();
   const [scrolled, setScrolled] = useState(false);
   const [hovered, setHovered] = useState<string | null>(null);
-  const [view, setView] = useState("product");
   useMotionValueEvent(scrollY, "change", (v) => setScrolled(v > 40));
 
-  useEffect(() => {
-    const read = () => setView(hashView());
-    read();
-    window.addEventListener("hashchange", read);
-    return () => window.removeEventListener("hashchange", read);
-  }, [pathname]);
-
-  const current = (href: string) => pathname === "/" && href.endsWith(`#${view}`);
+  const current = (href: string) => (href === "/campaigns" ? pathname.startsWith("/campaigns") : pathname === href);
 
   return (
     <motion.header
@@ -49,7 +34,7 @@ export function Nav() {
             <span className="kt-display text-[1.7rem] leading-none">perks</span>
           </a>
 
-          <ul className="hidden items-center gap-0.5 lg:flex" onPointerLeave={() => setHovered(null)}>
+          <ul className="hidden items-center gap-0.5 md:flex" onPointerLeave={() => setHovered(null)}>
             {NAV_LINKS.map((link) => (
               <li key={link.href} className="relative">
                 {(hovered === link.href || current(link.href)) && (
@@ -63,7 +48,7 @@ export function Nav() {
                   href={link.href}
                   aria-current={current(link.href) ? "page" : undefined}
                   onPointerEnter={() => setHovered(link.href)}
-                  className="relative block rounded-full px-3 py-2 text-sm font-bold"
+                  className="relative block rounded-full px-4 py-2 text-[15px] font-bold"
                 >
                   {link.label}
                 </a>
@@ -72,18 +57,15 @@ export function Nav() {
           </ul>
 
           <div className="flex items-center gap-2">
-            <a href="/wallet" className="hidden rounded-full px-4 py-2 text-[15px] font-bold underline-offset-4 hover:underline sm:block">
-              Passkey
-            </a>
             <Magnetic>
-              <a href="/campaigns" className="kt-btn rounded-full bg-(--ink) px-5 py-2.5 text-[15px] font-extrabold text-(--paper)">
-                Open drops
+              <a href="/campaigns/new" className="kt-btn rounded-full bg-(--ink) px-5 py-2.5 text-[15px] font-extrabold text-(--paper)">
+                Fund a campaign
               </a>
             </Magnetic>
           </div>
         </div>
 
-        <ul className="mt-2 flex gap-2 overflow-x-auto pb-1 lg:hidden">
+        <ul className="mt-2 flex gap-2 overflow-x-auto pb-1 md:hidden">
           {NAV_LINKS.map((link) => (
             <li key={link.href}>
               <a
@@ -97,11 +79,6 @@ export function Nav() {
               </a>
             </li>
           ))}
-          <li>
-            <a href="/redeem" className="kt-sticker-sm inline-block rounded-full bg-(--butter) px-3 py-1.5 text-sm font-extrabold whitespace-nowrap">
-              Redeem
-            </a>
-          </li>
         </ul>
       </nav>
     </motion.header>
