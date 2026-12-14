@@ -34,6 +34,17 @@ export function WalletPanel() {
     }
   }
 
+  async function onCopy() {
+    if (!state?.wallet) return;
+    try {
+      await navigator.clipboard.writeText(state.wallet.contractId);
+      setNote("Contract id copied.");
+      setError("");
+    } catch {
+      setError("Copy was blocked. Select the contract id instead.");
+    }
+  }
+
   async function onConfirm() {
     if (!state?.wallet?.credentialId) return;
     setPending(true);
@@ -81,14 +92,25 @@ export function WalletPanel() {
               Testnet smart wallet
             </span>
           </div>
-          <p className="mt-3 text-sm font-bold break-all opacity-70">{wallet.contractId}</p>
-          <p className="mt-2 text-sm font-semibold break-all opacity-60">Deploy tx {wallet.creationTx}</p>
+          <dl className="mt-4 grid gap-2 text-sm font-bold">
+            <div className="rounded-2xl bg-(--lilac-soft) px-3 py-2">
+              <dt className="opacity-60">Contract</dt>
+              <dd className="break-all">{wallet.contractId}</dd>
+            </div>
+            <div className="rounded-2xl bg-(--paper) px-3 py-2">
+              <dt className="opacity-60">Deploy transaction</dt>
+              <dd className="break-all">{wallet.creationTx}</dd>
+            </div>
+          </dl>
           <p className="mt-5 text-5xl font-black">{wallet.usdc.toFixed(2)} USDC</p>
           <p className="font-semibold opacity-70">Released from redeemed vouchers</p>
           <p className="mt-4 font-bold">{state.vouchers.length} voucher{state.vouchers.length === 1 ? "" : "s"} in this wallet</p>
           {note && <p className="mt-4 rounded-2xl bg-(--butter) px-4 py-3 font-bold">{note}</p>}
           {error && <p role="alert" className="mt-4 rounded-2xl bg-(--pink) px-4 py-3 font-bold">{error}</p>}
           <div className="mt-5 flex flex-wrap gap-3">
+            <button type="button" onClick={onCopy} className="kt-btn rounded-full bg-(--paper) px-5 py-3 font-extrabold">
+              Copy contract
+            </button>
             <button type="button" onClick={onConfirm} disabled={pending} className="kt-btn rounded-full bg-(--tang) px-5 py-3 font-extrabold disabled:opacity-70">
               {pending ? "Confirming…" : "Confirm passkey"}
             </button>
