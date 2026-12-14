@@ -17,12 +17,12 @@ const LINKS = [
     { label: "New drop", href: "/campaigns/new" },
     { label: "Flow", href: "/#flow" },
     { label: "Plans", href: "/#plans" },
-    { label: "Builders", href: "/#builders" },
+    { label: "Builders", href: "/#flow" },
   ]},
   { title: "Help", items: [
-    { label: "FAQ", href: "/#faq" },
+    { label: "FAQ", href: "/#notes" },
     { label: "Claim demo", href: "/#product" },
-    { label: "Treasury", href: "/#assets" },
+    { label: "Treasury", href: "/#escrow" },
     { label: "Passkey", href: "/wallet" },
   ]},
 ];

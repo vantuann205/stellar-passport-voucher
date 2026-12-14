@@ -13,7 +13,7 @@ export function Notes() {
   const [open, setOpen] = useState(0);
 
   return (
-    <section id="notes" className="bg-(--lilac-soft) px-5 py-24 sm:px-8 sm:py-32 lg:px-12">
+    <section id="notes" className="bg-(--lilac-soft) px-5 pt-28 pb-16 sm:px-8 lg:px-12">
       <div className="mx-auto grid max-w-6xl gap-8 lg:grid-cols-[0.9fr_1.1fr]">
         <div>
           <h1 className="kt-display text-[clamp(2.8rem,7vw,5.5rem)] leading-[0.88]">The whole loop.</h1>

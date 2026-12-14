@@ -1,7 +1,7 @@
 "use client";
 
-import { useRef, useState } from "react";
-import { AnimatePresence, motion, useMotionValueEvent, useScroll, useTransform } from "motion/react";
+import { useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
 import { PHONE_STEPS, type PhoneScreenId } from "./data";
 import { Reveal, SectionKicker } from "./ui";
 
@@ -230,85 +230,34 @@ function Phone({ active }: { active: PhoneScreenId }) {
 }
 
 export function PhoneTour() {
-  const ref = useRef<HTMLElement>(null);
   const [active, setActive] = useState<PhoneScreenId>("home");
-  const { scrollYProgress } = useScroll({ target: ref, offset: ["start start", "end end"] });
-  const rail = useTransform(scrollYProgress, [0, 1], ["0%", "100%"]);
-
-  useMotionValueEvent(scrollYProgress, "change", (v) => {
-    if (window.innerWidth < 1024) return;
-    const i = Math.min(PHONE_STEPS.length - 1, Math.floor(v * PHONE_STEPS.length));
-    const id = PHONE_STEPS[Math.max(0, i)].id;
-    if (id !== active) setActive(id);
-  });
-
   const step = PHONE_STEPS.find((s) => s.id === active)!;
 
   return (
-    <section id="flow" ref={ref} className="relative bg-(--paper) px-5 sm:px-8 lg:h-[400vh] lg:px-12">
-      <div className="sticky top-0 mx-auto hidden h-[100svh] max-w-6xl grid-cols-[1fr_0.85fr] items-center gap-16 lg:grid">
+    <section id="flow" className="bg-(--paper) px-5 pt-28 pb-16 sm:px-8">
+      <div className="mx-auto grid max-w-6xl items-center gap-10 lg:grid-cols-[0.9fr_1fr]">
         <div>
-          <SectionKicker>The flow</SectionKicker>
-          <div className="mt-8 flex gap-8">
-            <div className="relative w-[3px] shrink-0 rounded-full bg-(--ink)/15">
-              <motion.div className="absolute inset-x-0 top-0 rounded-full bg-(--ink)" style={{ height: rail }} />
-            </div>
-            <ol className="flex flex-col gap-7">
-              {PHONE_STEPS.map((s) => {
-                const on = s.id === active;
-                return (
-                  <li key={s.id}>
-                    <motion.div animate={{ opacity: on ? 1 : 0.32, x: on ? 0 : -6 }} transition={{ duration: 0.4 }}>
-                      <p className="text-sm font-extrabold tracking-[0.12em] uppercase">{s.kicker}</p>
-                      <h3 className="kt-display mt-1 text-[clamp(1.9rem,3.2vw,2.9rem)] leading-[0.95]">{s.title}</h3>
-                      <AnimatePresence initial={false}>
-                        {on && (
-                          <motion.p
-                            className="max-w-md overflow-hidden text-lg leading-snug font-medium opacity-80"
-                            initial={{ height: 0, opacity: 0 }}
-                            animate={{ height: "auto", opacity: 0.8, marginTop: 10 }}
-                            exit={{ height: 0, opacity: 0, marginTop: 0 }}
-                            transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
-                          >
-                            {s.body}
-                          </motion.p>
-                        )}
-                      </AnimatePresence>
-                    </motion.div>
-                  </li>
-                );
-              })}
-            </ol>
+          <Reveal>
+            <SectionKicker>The flow</SectionKicker>
+            <h2 className="kt-display mt-5 text-[clamp(2.4rem,5vw,4rem)] leading-[0.92]">{step.title}</h2>
+            <p className="mt-4 max-w-md text-lg leading-snug font-medium opacity-80">{step.body}</p>
+          </Reveal>
+          <div className="mt-6 flex flex-wrap gap-2" role="tablist" aria-label="App screens">
+            {PHONE_STEPS.map((s) => (
+              <button
+                key={s.id}
+                type="button"
+                role="tab"
+                aria-selected={s.id === active}
+                onClick={() => setActive(s.id)}
+                className={`rounded-full border-2 border-(--ink) px-4 py-2 text-sm font-extrabold transition-colors ${s.id === active ? "bg-(--ink) text-(--paper)" : "bg-(--paper)"}`}
+              >
+                {s.kicker}
+              </button>
+            ))}
           </div>
         </div>
-        <div className="relative max-h-[86svh] w-full max-w-[460px] justify-self-center">
-          <motion.div initial={{ rotate: 0 }} animate={{ rotate: ["home", "escrow"].includes(active) ? -2.5 : 2.5 }} transition={{ type: "spring", stiffness: 120, damping: 14 }}>
-            <Phone active={active} />
-          </motion.div>
-        </div>
-      </div>
-
-      <div className="mx-auto max-w-xl py-24 lg:hidden">
-        <Reveal>
-          <SectionKicker>The flow</SectionKicker>
-          <h2 className="kt-display mt-5 text-[clamp(2.4rem,9vw,3.6rem)] leading-[0.92]">{step.title}</h2>
-          <p className="mt-4 text-lg leading-snug font-medium opacity-80">{step.body}</p>
-        </Reveal>
-        <div className="mt-6 flex flex-wrap gap-2" role="tablist" aria-label="App screens">
-          {PHONE_STEPS.map((s) => (
-            <button
-              key={s.id}
-              type="button"
-              role="tab"
-              aria-selected={s.id === active}
-              onClick={() => setActive(s.id)}
-              className={`rounded-full border-2 border-(--ink) px-4 py-2 text-sm font-extrabold transition-colors ${s.id === active ? "bg-(--ink) text-(--paper)" : "bg-(--paper)"}`}
-            >
-              {s.kicker.split(" / ")[1]}
-            </button>
-          ))}
-        </div>
-        <div className="mx-auto mt-8 max-w-[360px]">
+        <div className="mx-auto w-full max-w-[360px]">
           <Phone active={active} />
         </div>
       </div>

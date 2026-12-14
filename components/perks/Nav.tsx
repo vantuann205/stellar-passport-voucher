@@ -6,10 +6,11 @@ import { motion, useMotionValueEvent, useScroll } from "motion/react";
 import { EASE_OUT, NAV_LINKS } from "./data";
 import { Magnetic, PassportMark } from "./ui";
 
+const VIEWS = ["product", "sponsors", "escrow", "flow", "plans", "notes"];
+
 function hashView() {
   const hash = window.location.hash.replace("#", "");
-  if (hash === "product" || hash === "sponsors" || hash === "notes") return hash;
-  return "";
+  return VIEWS.includes(hash) ? hash : "product";
 }
 
 export function Nav() {
@@ -27,7 +28,7 @@ export function Nav() {
     return () => window.removeEventListener("hashchange", read);
   }, [pathname]);
 
-  const current = (href: string) => pathname === "/" && view !== "" && href.endsWith(`#${view}`);
+  const current = (href: string) => pathname === "/" && href.endsWith(`#${view}`);
 
   return (
     <motion.header
@@ -48,7 +49,7 @@ export function Nav() {
             <span className="kt-display text-[1.7rem] leading-none">perks</span>
           </a>
 
-          <ul className="hidden items-center gap-1 md:flex" onPointerLeave={() => setHovered(null)}>
+          <ul className="hidden items-center gap-0.5 lg:flex" onPointerLeave={() => setHovered(null)}>
             {NAV_LINKS.map((link) => (
               <li key={link.href} className="relative">
                 {(hovered === link.href || current(link.href)) && (
@@ -62,7 +63,7 @@ export function Nav() {
                   href={link.href}
                   aria-current={current(link.href) ? "page" : undefined}
                   onPointerEnter={() => setHovered(link.href)}
-                  className="relative block rounded-full px-4 py-2 text-[15px] font-bold"
+                  className="relative block rounded-full px-3 py-2 text-sm font-bold"
                 >
                   {link.label}
                 </a>
@@ -82,7 +83,7 @@ export function Nav() {
           </div>
         </div>
 
-        <ul className="mt-2 flex gap-2 overflow-x-auto pb-1 md:hidden">
+        <ul className="mt-2 flex gap-2 overflow-x-auto pb-1 lg:hidden">
           {NAV_LINKS.map((link) => (
             <li key={link.href}>
               <a

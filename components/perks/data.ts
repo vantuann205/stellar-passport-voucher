@@ -20,6 +20,9 @@ export const COLORS = {
 export const NAV_LINKS = [
   { href: "/#product", label: "Product" },
   { href: "/#sponsors", label: "Sponsors" },
+  { href: "/#escrow", label: "Escrow" },
+  { href: "/#flow", label: "Flow" },
+  { href: "/#plans", label: "Plans" },
   { href: "/#notes", label: "Notes" },
 ];
 
@@ -128,25 +131,25 @@ export const SEED_CAMPAIGNS: Campaign[] = [
 export const PHONE_STEPS = [
   {
     id: "home",
-    kicker: "01 / Passport",
+    kicker: "Passport",
     title: "A score, not a spreadsheet.",
     body: "Stellar Passport points, hackathon badges, and a verified GitHub profile decide who can claim. A fresh wallet with no history stays outside.",
   },
   {
     id: "claim",
-    kicker: "02 / Claim",
+    kicker: "Claim",
     title: "The voucher lands in your passkey wallet.",
     body: "One Face ID or fingerprint signs the claim. A relayer sponsors the fee, so a new builder does not need XLM sitting in the account.",
   },
   {
     id: "escrow",
-    kicker: "03 / Escrow",
+    kicker: "Escrow",
     title: "The budget is already locked.",
     body: "Trustless Work holds the full campaign budget. You can see what is still locked and what has already been released.",
   },
   {
     id: "passkey",
-    kicker: "04 / Redeem",
+    kicker: "Redeem",
     title: "Spend it once. The milestone pays.",
     body: "Redeem marks the voucher used, then the matching escrow milestone releases that exact amount. The same voucher cannot pay twice.",
   },

@@ -45,7 +45,7 @@ export function Sponsors() {
   const [open, setOpen] = useState<string>("bridge");
 
   return (
-    <section id="sponsors" className="bg-(--paper) px-5 py-24 sm:px-8 sm:py-32 lg:px-12">
+    <section id="sponsors" className="bg-(--paper) px-5 pt-28 pb-16 sm:px-8 lg:px-12">
       <div className="mx-auto max-w-6xl">
         <h1 className="kt-display text-[clamp(2.8rem,7vw,5.5rem)] leading-[0.88]">Who is in the drop.</h1>
         <p className="mt-4 max-w-xl text-lg font-medium opacity-80">Open a card for the track, the gate, the wallet, or the escrow.</p>

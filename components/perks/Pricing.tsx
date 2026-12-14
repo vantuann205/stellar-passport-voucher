@@ -13,7 +13,7 @@ export function Pricing() {
   const [yearly, setYearly] = useState(true);
 
   return (
-    <section id="plans" className="relative bg-(--paper) px-5 py-24 sm:px-8 sm:py-32 lg:px-12">
+    <section id="plans" className="relative bg-(--paper) px-5 pt-28 pb-16 sm:px-8 lg:px-12">
       <div className="mx-auto max-w-6xl">
         <Reveal className="flex flex-col items-center text-center">
           <h2 className="kt-display text-[clamp(2.6rem,6vw,5rem)] leading-[0.9]">Pick an issuer seat.</h2>

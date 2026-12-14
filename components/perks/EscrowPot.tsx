@@ -42,7 +42,7 @@ export function EscrowPot() {
   }, []);
 
   return (
-    <section id="escrow" className="relative overflow-hidden bg-(--mint) px-5 py-24 sm:px-8 sm:py-32 lg:px-12">
+    <section id="escrow" className="relative overflow-hidden bg-(--mint) px-5 pt-28 pb-16 sm:px-8 lg:px-12">
       <div className="mx-auto grid max-w-6xl items-center gap-14 lg:grid-cols-[1fr_0.9fr] lg:gap-20">
         <div>
           <Reveal>

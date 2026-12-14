@@ -101,7 +101,7 @@ export function EscrowDemo() {
   const reached = (p: Phase) => ORDER.indexOf(phase) >= ORDER.indexOf(p);
 
   return (
-    <section id="product" className="relative overflow-hidden bg-(--paper) px-5 py-24 sm:px-8 sm:py-32 lg:px-12">
+    <section id="product" className="relative overflow-hidden bg-(--paper) px-5 pt-8 pb-16 sm:px-8 sm:pt-10 lg:px-12">
       <div className="mx-auto grid max-w-6xl items-center gap-14 lg:grid-cols-[0.9fr_1.1fr] lg:gap-16">
         <div>
           <Reveal>
