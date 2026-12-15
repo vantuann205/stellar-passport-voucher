@@ -1,4 +1,4 @@
-import type { CampaignRules, PassportProfile } from "@/lib/rules";
+import type { CampaignRules } from "@/lib/rules";
 
 export const EASE_OUT = [0.22, 1, 0.36, 1] as const;
 export const EASE_IN_OUT = [0.65, 0, 0.35, 1] as const;
@@ -58,20 +58,6 @@ export function formatAmount(value: number, code: string, decimals = 2) {
   return `${digits} ${code}`;
 }
 
-export const BUILDER_PASSPORT: PassportProfile = {
-  handle: "vantuann205",
-  score: 72,
-  githubVerified: true,
-  badges: ["Hackathon builder", "Soroban quest"],
-};
-
-export const FRESH_PASSPORT: PassportProfile = {
-  handle: "fresh-wallet",
-  score: 12,
-  githubVerified: false,
-  badges: [],
-};
-
 export interface Campaign extends CampaignRules {
   id: string;
   project: string;
@@ -82,63 +68,18 @@ export interface Campaign extends CampaignRules {
   claimed: number;
   redeemed: number;
   escrowId: string;
+  fundTx: string;
+  locked: number;
   asset: "USDC";
 }
 
-export const SEED_CAMPAIGNS: Campaign[] = [
-  {
-    id: "soroban-sprint",
-    project: "Soroban Sprint",
-    name: "Hackathon grant",
-    summary: "10 USDC for builders with a hackathon badge and at least 50 Passport points.",
-    minScore: 50,
-    requiresGithub: false,
-    requiresBadge: "Hackathon builder",
-    voucherValue: 10,
-    supply: 50,
-    claimed: 18,
-    redeemed: 11,
-    escrowId: "CDEMOESCROWSOROBANSPRINTGRANTLOCKED0000000000000001",
-    asset: "USDC",
-  },
-  {
-    id: "meridian-scholarship",
-    project: "Meridian",
-    name: "Dev scholarship",
-    summary: "25 USDC scholarship. Needs 80 Passport points and a verified GitHub profile.",
-    minScore: 80,
-    requiresGithub: true,
-    requiresBadge: null,
-    voucherValue: 25,
-    supply: 20,
-    claimed: 4,
-    redeemed: 1,
-    escrowId: "CDEMOESCROWMERIDIANSCHOLARSHIPLOCKED000000000000002",
-    asset: "USDC",
-  },
-  {
-    id: "horizon-drop",
-    project: "Horizon",
-    name: "Builder drop",
-    summary: "5 USDC thank-you for active builders with 30 points and GitHub verified.",
-    minScore: 30,
-    requiresGithub: true,
-    requiresBadge: null,
-    voucherValue: 5,
-    supply: 100,
-    claimed: 40,
-    redeemed: 22,
-    escrowId: "CDEMOESCROWHORIZONBUILDERDROPLOCKED0000000000000003",
-    asset: "USDC",
-  },
-];
 
 export const PHONE_STEPS = [
   {
     id: "home",
     kicker: "Passport",
     title: "A score, not a spreadsheet.",
-    body: "Stellar Passport points, hackathon badges, and a verified GitHub profile decide who can claim. A fresh wallet with no history stays outside.",
+    body: "The score is read from the Stellar account: age, payments, a USDC trustline, and XLM. A brand-new account with no history stays under the gate.",
   },
   {
     id: "claim",
@@ -150,7 +91,7 @@ export const PHONE_STEPS = [
     id: "escrow",
     kicker: "Escrow",
     title: "The budget is already locked.",
-    body: "Trustless Work holds the full campaign budget. You can see what is still locked and what has already been released.",
+    body: "The campaign budget is USDC in a Stellar escrow account. Horizon is where the locked balance comes from.",
   },
   {
     id: "passkey",
@@ -252,11 +193,11 @@ export const PLANS = [
 export const FAQS = [
   {
     q: "Is the reward already funded?",
-    a: "Yes. When an issuer creates a campaign, the full budget (voucher value times supply) is deposited into a Trustless Work escrow. Redeem releases one milestone. Anything left when the campaign ends returns to the issuer.",
+    a: "Yes. Publishing a campaign swaps testnet XLM for USDC and leaves that USDC in a Stellar escrow account. Redeem sends one voucher's USDC to the claimant. The balance you see is read from Horizon.",
   },
   {
     q: "Who can claim?",
-    a: "A builder signs in with a passkey wallet and connects a Stellar Passport profile. The campaign checks score, hackathon badges, and GitHub verification. A fresh wallet that fails those gates cannot claim.",
+    a: "Connect a Stellar account. The gate is an on-chain score from that account: age, payments, a USDC trustline, and XLM. Windows Hello still deploys a smart wallet, and USDC is paid to a G account.",
   },
   {
     q: "Do I need XLM or a browser extension?",
@@ -267,8 +208,8 @@ export const FAQS = [
     a: "No. Redeem marks the voucher used before the escrow milestone is released. A second attempt sees the used flag and stops.",
   },
   {
-    q: "What is live in this demo?",
-    a: "This build runs the full issuer, claim, and redeem flow in your browser so you can judge the product without mainnet keys. Wallet contracts and escrow ids use the same shapes Passkey Kit and Trustless Work expect. Swap the demo adapters for those SDKs when keys are connected.",
+    q: "What is live?",
+    a: "Testnet only. Campaign USDC sits in a real Stellar account, claim records a voucher, and redeem is a USDC payment you can open on stellar.expert.",
   },
 ];
 
