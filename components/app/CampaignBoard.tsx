@@ -22,7 +22,7 @@ export function CampaignBoard() {
         <PageTitle
           kicker="Campaigns"
           title="Drops with money already locked."
-          body="Each card is a testnet USDC account. Claim opens a voucher. Redeem sends that USDC on Stellar."
+          body="Each card is a Trustless Work escrow contract funded with testnet USDC. Claim opens a voucher. Redeem releases one milestone."
         />
         <a href="/campaigns/new" className="kt-btn rounded-full bg-(--ink) px-6 py-3 font-extrabold text-(--paper)">
           Fund a campaign
@@ -80,6 +80,7 @@ export function CampaignBoard() {
                 </dl>
                 <p className="mt-4 text-sm font-semibold opacity-70">
                   Gate: {campaign.minScore}+ on-chain score
+                  {campaign.xlmUsd ? ` · Reflector ${campaign.xlmUsd.toFixed(4)} USD/XLM` : ""}
                 </p>
                 <a href={`/campaigns/${campaign.id}`} className="kt-btn mt-5 rounded-full bg-(--tang) px-5 py-3 text-center font-extrabold">
                   Check eligibility
