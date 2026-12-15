@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { createCampaign } from "@/lib/store";
 import { Frame, PageTitle } from "./Frame";
@@ -12,6 +12,7 @@ const EMPTY = {
   minScore: "20",
   voucherValue: "0.5",
   supply: "1",
+  receiver: "",
 };
 
 export function CreateCampaignForm() {
@@ -19,6 +20,16 @@ export function CreateCampaignForm() {
   const [form, setForm] = useState(EMPTY);
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
+  const [xlmUsd, setXlmUsd] = useState<number | null>(null);
+
+  useEffect(() => {
+    fetch("/api/oracle")
+      .then((response) => response.json() as Promise<{ xlmUsd?: number }>)
+      .then((body) => {
+        if (typeof body.xlmUsd === "number") setXlmUsd(body.xlmUsd);
+      })
+      .catch(() => undefined);
+  }, []);
 
   function update(key: keyof typeof EMPTY, value: string | boolean) {
     setForm((current) => ({ ...current, [key]: value }));
@@ -33,6 +44,7 @@ export function CreateCampaignForm() {
     const minScore = Number(form.minScore);
     const voucherValue = Number(form.voucherValue);
     const supply = Number(form.supply);
+    const receiver = form.receiver.trim();
 
     if (project.length < 2) return setError("Project name needs at least 2 characters.");
     if (name.length < 3) return setError("Campaign name needs at least 3 characters.");
@@ -40,6 +52,7 @@ export function CreateCampaignForm() {
     if (!Number.isFinite(minScore) || minScore < 0 || minScore > 100) return setError("Passport score gate must be between 0 and 100.");
     if (!Number.isFinite(voucherValue) || voucherValue < 0.1 || voucherValue > 2) return setError("Voucher value must be between 0.1 and 2 USDC on testnet.");
     if (!Number.isInteger(supply) || supply < 1 || supply > 5) return setError("Supply must be a whole number from 1 to 5.");
+    if (!/^G[A-Z2-7]{55}$/.test(receiver)) return setError("Payout must be a 56-character Stellar G account.");
 
     setPending(true);
     try {
@@ -50,6 +63,7 @@ export function CreateCampaignForm() {
         minScore,
         voucherValue,
         supply,
+        receiver,
       });
       router.push(`/campaigns/${campaign.id}`);
     } catch (err) {
@@ -65,7 +79,7 @@ export function CreateCampaignForm() {
       <PageTitle
         kicker="Issuer"
         title="Lock the budget first."
-        body="Publishing swaps testnet XLM for USDC and leaves it in a new Stellar account. That account is the escrow."
+        body="Publishing reads Reflector for XLM/USD, swaps testnet XLM for USDC, and deploys a Trustless Work escrow contract."
       />
 
       <form onSubmit={onSubmit} className="kt-sticker mt-10 grid max-w-2xl gap-4 rounded-[28px] bg-white p-6 sm:p-8">
@@ -80,6 +94,10 @@ export function CreateCampaignForm() {
         <label className="grid gap-1.5 font-bold">
           Who can claim
           <textarea className="kt-field min-h-24" value={form.summary} onChange={(e) => update("summary", e.target.value)} placeholder="10 USDC for builders with a hackathon badge." />
+        </label>
+        <label className="grid gap-1.5 font-bold">
+          Payout G account
+          <input className="kt-field" value={form.receiver} onChange={(e) => update("receiver", e.target.value)} placeholder="G..." />
         </label>
         <div className="grid gap-4 sm:grid-cols-3">
           <label className="grid gap-1.5 font-bold">
@@ -99,6 +117,9 @@ export function CreateCampaignForm() {
           <p className="text-sm font-extrabold tracking-[0.12em] uppercase">Locked on publish</p>
           <p className="kt-display mt-1 text-5xl leading-none">{Number.isFinite(budget) ? budget : 0} USDC</p>
           <p className="mt-2 font-semibold">{form.supply || 0} vouchers × {form.voucherValue || 0} USDC</p>
+          {xlmUsd ? (
+            <p className="mt-1 text-sm font-bold opacity-70">Reflector {xlmUsd.toFixed(4)} USD per XLM</p>
+          ) : null}
         </div>
         {error && (
           <p role="alert" className="rounded-2xl bg-(--pink) px-4 py-3 font-bold">
@@ -106,7 +127,7 @@ export function CreateCampaignForm() {
           </p>
         )}
         <button type="submit" disabled={pending} className="kt-btn rounded-full bg-(--tang) px-6 py-3 text-lg font-extrabold disabled:opacity-70">
-          {pending ? "Swapping XLM for USDC…" : "Lock USDC and publish"}
+          {pending ? "Deploying Trustless Work escrow…" : "Lock USDC and publish"}
         </button>
       </form>
     </Frame>
