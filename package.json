@@ -7,11 +7,15 @@
   "scripts": {
     "dev": "next dev -H 127.0.0.1 -p 4317",
     "build": "next build",
-    "start": "next start -H 127.0.0.1 -p 4317"
+    "start": "next start -H 127.0.0.1 -p 4317",
+    "prove:stack": "tsx scripts/prove-stack.mts",
+    "prove:usdc": "tsx scripts/prove-usdc.mts",
+    "ledger:reset": "tsx scripts/reset-ledger.mts"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.2.2",
     "@stellar-wallets-kit/kit": "^3.0.0-beta.1",
+    "@stellar/stellar-sdk": "^17.5.0",
     "lucide-react": "^1.73.0",
     "motion": "^14.14.0",
     "next": "16.4.6",
@@ -26,6 +30,7 @@
     "@types/react-dom": "^19",
     "postcss": "^8",
     "tailwindcss": "4.3.3",
+    "tsx": "^4.23.16",
     "typescript": "^5"
   },
   "engines": {
