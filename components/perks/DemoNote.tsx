@@ -38,7 +38,7 @@ export function DemoNote() {
         transition={{ duration: 0.5, delay: 1.4, ease: EASE_OUT }}
       >
         <a href="/campaigns" className="group flex items-center gap-2 rounded-full py-1.5 pr-1">
-          <span>Testnet wallet. Balances live in the ledger.</span>
+          <span>Testnet USDC. Escrow balances come from Horizon.</span>
           <span aria-hidden="true" className="transition-transform duration-300 group-hover:translate-x-0.5">
             &rarr;
           </span>

@@ -21,7 +21,7 @@ const LINKS = [
   ]},
   { title: "Help", items: [
     { label: "FAQ", href: "/#notes" },
-    { label: "Claim demo", href: "/#product" },
+    { label: "Claim walkthrough", href: "/#product" },
     { label: "Home", href: "/" },
     { label: "Passkey", href: "/wallet" },
   ]},

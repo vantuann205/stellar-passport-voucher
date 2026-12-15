@@ -17,7 +17,7 @@ export function Faq() {
         <Reveal className="lg:sticky lg:top-28 lg:self-start">
           <h2 className="kt-display text-[clamp(2.6rem,6vw,4.6rem)] leading-[0.9]">Fair questions.</h2>
           <p className="mt-5 max-w-sm text-lg leading-snug font-medium opacity-80">
-            The live demo keeps escrow and vouchers in this browser. The gates, the one-time redeem, and the refund story are the product.
+            Campaign USDC sits in a Stellar account. Claim records the voucher. Redeem is the payment.
           </p>
         </Reveal>
 
