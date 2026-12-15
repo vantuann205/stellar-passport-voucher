@@ -10,7 +10,7 @@ export function CampaignBoard() {
 
   useEffect(() => {
     const refresh = () => {
-      loadState().then(setState).catch(() => setState({ wallet: null, campaigns: [], vouchers: [] }));
+      loadState().then(setState).catch(() => setState({ wallet: null, passport: null, campaigns: [], vouchers: [] }));
     };
     refresh();
     return subscribe(refresh);
@@ -22,7 +22,7 @@ export function CampaignBoard() {
         <PageTitle
           kicker="Campaigns"
           title="Drops with money already locked."
-          body="Each card is a Trustless Work escrow. Claim only opens a voucher. Redeem is what releases USDC."
+          body="Each card is a testnet USDC account. Claim opens a voucher. Redeem sends that USDC on Stellar."
         />
         <a href="/campaigns/new" className="kt-btn rounded-full bg-(--ink) px-6 py-3 font-extrabold text-(--paper)">
           Fund a campaign
@@ -71,7 +71,7 @@ export function CampaignBoard() {
                   </div>
                   <div className="rounded-2xl bg-(--butter) px-3 py-2">
                     <dt className="opacity-60">Locked</dt>
-                    <dd>{totals.locked}</dd>
+                    <dd>{campaign.locked}</dd>
                   </div>
                   <div className="rounded-2xl bg-(--mint-soft) px-3 py-2">
                     <dt className="opacity-60">Released</dt>
@@ -79,9 +79,7 @@ export function CampaignBoard() {
                   </div>
                 </dl>
                 <p className="mt-4 text-sm font-semibold opacity-70">
-                  Gate: {campaign.minScore}+ Passport
-                  {campaign.requiresGithub ? " · GitHub" : ""}
-                  {campaign.requiresBadge ? ` · ${campaign.requiresBadge}` : ""}
+                  Gate: {campaign.minScore}+ on-chain score
                 </p>
                 <a href={`/campaigns/${campaign.id}`} className="kt-btn mt-5 rounded-full bg-(--tang) px-5 py-3 text-center font-extrabold">
                   Check eligibility
