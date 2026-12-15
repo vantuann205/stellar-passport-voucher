@@ -1,0 +1,24 @@
+import { Keypair } from "@stellar/stellar-sdk";
+import { fundWithFriendbot, swapXlmForUsdc, trustUsdc } from "./usdc";
+
+const NAME = "PassportPerks platform";
+
+export function platformKey() {
+  const secret = process.env.PLATFORM_SECRET;
+  if (!secret) throw new Error("PLATFORM_SECRET is not set.");
+  return Keypair.fromSecret(secret);
+}
+
+export async function ensurePlatform() {
+  const key = platformKey();
+  await fundWithFriendbot(key.publicKey()).catch(() => undefined);
+  await trustUsdc(key);
+  return { label: NAME, address: key.publicKey() };
+}
+
+export async function fundPlatformUsdc(amount: number) {
+  const key = await ensurePlatform();
+  const pair = platformKey();
+  const txHash = await swapXlmForUsdc(pair, amount);
+  return { ...key, fundTx: txHash };
+}
