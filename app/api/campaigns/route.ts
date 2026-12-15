@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { createCampaignRecord, ledgerError, listCampaigns } from "@/lib/ledger";
 
+export const maxDuration = 60;
+
 export async function GET() {
   try {
     return NextResponse.json(await listCampaigns());
@@ -19,8 +21,6 @@ export async function POST(request: Request) {
       minScore?: number;
       voucherValue?: number;
       supply?: number;
-      requiresGithub?: boolean;
-      requiresBadge?: string;
     };
     const project = body.project?.trim() ?? "";
     const name = body.name?.trim() ?? "";
@@ -34,11 +34,11 @@ export async function POST(request: Request) {
     if (!Number.isFinite(minScore) || minScore < 0 || minScore > 100) {
       return NextResponse.json({ error: "Passport score gate must be between 0 and 100." }, { status: 400 });
     }
-    if (!Number.isFinite(voucherValue) || voucherValue < 1 || voucherValue > 500) {
-      return NextResponse.json({ error: "Voucher value must be between 1 and 500 USDC." }, { status: 400 });
+    if (!Number.isFinite(voucherValue) || voucherValue < 0.1 || voucherValue > 2) {
+      return NextResponse.json({ error: "Voucher value must be between 0.1 and 2 USDC on testnet." }, { status: 400 });
     }
-    if (!Number.isInteger(supply) || supply < 1 || supply > 500) {
-      return NextResponse.json({ error: "Supply must be a whole number from 1 to 500." }, { status: 400 });
+    if (!Number.isInteger(supply) || supply < 1 || supply > 5) {
+      return NextResponse.json({ error: "Supply must be a whole number from 1 to 5." }, { status: 400 });
     }
 
     const campaign = await createCampaignRecord({
@@ -48,11 +48,10 @@ export async function POST(request: Request) {
       minScore,
       voucherValue,
       supply,
-      requiresGithub: Boolean(body.requiresGithub),
-      requiresBadge: body.requiresBadge?.trim() ?? "",
     });
     return NextResponse.json(campaign, { status: 201 });
   } catch (error) {
+    console.error(error);
     return NextResponse.json({ error: ledgerError(error) }, { status: 400 });
   }
 }
