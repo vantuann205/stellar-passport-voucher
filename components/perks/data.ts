@@ -71,6 +71,7 @@ export interface Campaign extends CampaignRules {
   fundTx: string;
   locked: number;
   asset: "USDC";
+  xlmUsd?: number;
 }
 
 
@@ -91,7 +92,7 @@ export const PHONE_STEPS = [
     id: "escrow",
     kicker: "Escrow",
     title: "The budget is already locked.",
-    body: "The campaign budget is USDC in a Stellar escrow account. Horizon is where the locked balance comes from.",
+    body: "The campaign budget is USDC in a Trustless Work escrow contract. Reflector prices the XLM used to fund it.",
   },
   {
     id: "passkey",
@@ -193,11 +194,11 @@ export const PLANS = [
 export const FAQS = [
   {
     q: "Is the reward already funded?",
-    a: "Yes. Publishing a campaign swaps testnet XLM for USDC and leaves that USDC in a Stellar escrow account. Redeem sends one voucher's USDC to the claimant. The balance you see is read from Horizon.",
+    a: "Yes. Publishing reads Reflector, swaps testnet XLM for USDC, and deploys a Trustless Work single-release escrow. Redeem completes that milestone and pays the G account set at publish.",
   },
   {
     q: "Who can claim?",
-    a: "Connect a Stellar account. The gate is an on-chain score from that account: age, payments, a USDC trustline, and XLM. Windows Hello still deploys a smart wallet, and USDC is paid to a G account.",
+    a: "Connect Windows Hello (Passkey Kit smart wallet) or a Stellar G account. Passkey wallets get a deployed-contract score. G accounts are scored from Horizon. USDC still pays out to a G receiver.",
   },
   {
     q: "Do I need XLM or a browser extension?",
@@ -209,7 +210,7 @@ export const FAQS = [
   },
   {
     q: "What is live?",
-    a: "Testnet only. Campaign USDC sits in a real Stellar account, claim records a voucher, and redeem is a USDC payment you can open on stellar.expert.",
+    a: "Testnet only. Campaign USDC sits in a Trustless Work contract, claim records a voucher on Passkey Kit or a G wallet, and redeem is a milestone release you can open on stellar.expert.",
   },
 ];
 

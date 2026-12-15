@@ -8,7 +8,7 @@ import { Magnetic, Reveal, RollingNumber, SectionKicker } from "./ui";
 
 const DROPS = [
   { id: "soroban", name: "Soroban Sprint", gate: "50 pts + badge", amount: 10, usd: 10, item: "Hackathon builder badge", tint: "var(--lilac)" },
-  { id: "horizon", name: "Horizon Drop", gate: "30 pts + GitHub", amount: 5, usd: 5, item: "Verified GitHub profile", tint: "var(--mint)" },
+  { id: "horizon", name: "Reflector Drop", gate: "30 pts + GitHub", amount: 5, usd: 5, item: "Verified GitHub profile", tint: "var(--mint)" },
   { id: "meridian", name: "Meridian Grant", gate: "80 pts + GitHub", amount: 25, usd: 25, item: "Scholarship milestone", tint: "var(--pink)" },
 ] as const;
 

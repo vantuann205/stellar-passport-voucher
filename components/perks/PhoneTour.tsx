@@ -51,7 +51,7 @@ function HomeScreen() {
       <div className="mt-[5cqw] flex flex-col gap-[2.5cqw] px-[7cqw]">
         {[
           ["Soroban Sprint", "Eligible", "var(--mint)"],
-          ["Horizon Drop", "Eligible", "var(--butter)"],
+          ["Reflector Drop", "Eligible", "var(--butter)"],
           ["Meridian", "Need 80", "var(--pink)"],
         ].map(([name, amt, c], i) => (
           <motion.div
