@@ -89,7 +89,7 @@ export function ClaimPanel({ campaignId }: { campaignId: string }) {
                   </div>
                 </dl>
               ) : (
-                <p className="mt-4 rounded-2xl bg-(--pink) px-4 py-3 font-bold">Connect a funded Stellar account. The score is read from Horizon, not typed in.</p>
+                <p className="mt-4 rounded-2xl bg-(--pink) px-4 py-3 font-bold">Connect Windows Hello or a Stellar wallet. Passkey Kit wallets use a deployed-contract score. G accounts are scored from Horizon.</p>
               )}
               <ul className="mt-4 space-y-2">
                 {eligible ? (
@@ -121,11 +121,14 @@ export function ClaimPanel({ campaignId }: { campaignId: string }) {
             <aside className="kt-sticker rounded-[28px] bg-(--lilac-soft) p-6">
               <h2 className="text-xl font-black">Escrow</h2>
               <p className="mt-2 break-all text-sm font-bold opacity-70">{campaign.escrowId}</p>
-              <a className="mt-2 inline-block text-sm font-extrabold underline" href={`https://stellar.expert/explorer/testnet/account/${campaign.escrowId}`}>
+              <a className="mt-2 inline-block text-sm font-extrabold underline" href={`https://stellar.expert/explorer/testnet/${campaign.escrowId.startsWith("C") ? "contract" : "account"}/${campaign.escrowId}`}>
                 View on stellar.expert
               </a>
               <p className="mt-4 text-4xl font-black">{campaign.locked} USDC</p>
-              <p className="font-semibold opacity-70">in the escrow account · {campaign.supply - campaign.claimed} vouchers unclaimed</p>
+              <p className="font-semibold opacity-70">in the Trustless Work escrow · {campaign.supply - campaign.claimed} vouchers unclaimed</p>
+              {campaign.xlmUsd ? (
+                <p className="mt-2 text-sm font-bold opacity-70">Reflector XLM/USD {campaign.xlmUsd.toFixed(4)}</p>
+              ) : null}
             </aside>
           </div>
         </>
