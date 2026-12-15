@@ -9,11 +9,9 @@ const EMPTY = {
   project: "",
   name: "",
   summary: "",
-  minScore: "50",
-  voucherValue: "10",
-  supply: "20",
-  requiresGithub: true,
-  requiresBadge: "",
+  minScore: "20",
+  voucherValue: "0.5",
+  supply: "1",
 };
 
 export function CreateCampaignForm() {
@@ -40,8 +38,8 @@ export function CreateCampaignForm() {
     if (name.length < 3) return setError("Campaign name needs at least 3 characters.");
     if (summary.length < 12) return setError("Describe who the voucher is for.");
     if (!Number.isFinite(minScore) || minScore < 0 || minScore > 100) return setError("Passport score gate must be between 0 and 100.");
-    if (!Number.isFinite(voucherValue) || voucherValue < 1 || voucherValue > 500) return setError("Voucher value must be between 1 and 500 USDC.");
-    if (!Number.isInteger(supply) || supply < 1 || supply > 500) return setError("Supply must be a whole number from 1 to 500.");
+    if (!Number.isFinite(voucherValue) || voucherValue < 0.1 || voucherValue > 2) return setError("Voucher value must be between 0.1 and 2 USDC on testnet.");
+    if (!Number.isInteger(supply) || supply < 1 || supply > 5) return setError("Supply must be a whole number from 1 to 5.");
 
     setPending(true);
     try {
@@ -52,8 +50,6 @@ export function CreateCampaignForm() {
         minScore,
         voucherValue,
         supply,
-        requiresGithub: form.requiresGithub,
-        requiresBadge: form.requiresBadge,
       });
       router.push(`/campaigns/${campaign.id}`);
     } catch (err) {
@@ -69,7 +65,7 @@ export function CreateCampaignForm() {
       <PageTitle
         kicker="Issuer"
         title="Lock the budget first."
-        body="The deposit is voucher value times supply. In this demo the escrow id is created locally, in the same shape Trustless Work uses."
+        body="Publishing swaps testnet XLM for USDC and leaves it in a new Stellar account. That account is the escrow."
       />
 
       <form onSubmit={onSubmit} className="kt-sticker mt-10 grid max-w-2xl gap-4 rounded-[28px] bg-white p-6 sm:p-8">
@@ -99,14 +95,6 @@ export function CreateCampaignForm() {
             <input className="kt-field" inputMode="numeric" value={form.supply} onChange={(e) => update("supply", e.target.value)} />
           </label>
         </div>
-        <label className="grid gap-1.5 font-bold">
-          Required badge
-          <input className="kt-field" value={form.requiresBadge} onChange={(e) => update("requiresBadge", e.target.value)} placeholder="Hackathon builder" />
-        </label>
-        <label className="flex items-center gap-3 font-bold">
-          <input type="checkbox" checked={form.requiresGithub} onChange={(e) => update("requiresGithub", e.target.checked)} className="h-5 w-5 accent-(--ink)" />
-          Require a verified GitHub profile
-        </label>
         <div className="rounded-[22px] border-[2.5px] border-(--ink) bg-(--mint) px-5 py-4">
           <p className="text-sm font-extrabold tracking-[0.12em] uppercase">Locked on publish</p>
           <p className="kt-display mt-1 text-5xl leading-none">{Number.isFinite(budget) ? budget : 0} USDC</p>
@@ -118,7 +106,7 @@ export function CreateCampaignForm() {
           </p>
         )}
         <button type="submit" disabled={pending} className="kt-btn rounded-full bg-(--tang) px-6 py-3 text-lg font-extrabold disabled:opacity-70">
-          {pending ? "Depositing into escrow…" : "Deposit and publish"}
+          {pending ? "Swapping XLM for USDC…" : "Lock USDC and publish"}
         </button>
       </form>
     </Frame>
