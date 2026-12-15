@@ -49,7 +49,7 @@ export function RedeemPanel() {
       <PageTitle
         kicker="Redeem"
         title="Use it once. Then it pays."
-        body="Redeem signs with the connected Stellar wallet, then sends that voucher's USDC from the escrow account."
+        body="Unlock Passkey Kit or sign with a Stellar wallet. Redeem completes the Trustless Work milestone and releases that voucher's USDC."
       />
 
       {!state ? (
