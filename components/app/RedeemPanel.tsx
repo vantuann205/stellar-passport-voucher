@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { unlockSmartWallet } from "@/lib/passkey";
+import { signWalletAction } from "@/lib/stellar-wallet";
 import { loadState, redeemVoucher, subscribe, type DemoState } from "@/lib/store";
 import { Frame, PageTitle } from "./Frame";
 
@@ -13,22 +14,27 @@ export function RedeemPanel() {
 
   useEffect(() => {
     const refresh = () => {
-      loadState().then(setState).catch(() => setState({ wallet: null, campaigns: [], vouchers: [] }));
+      loadState().then(setState).catch(() => setState({ wallet: null, passport: null, campaigns: [], vouchers: [] }));
     };
     refresh();
     return subscribe(refresh);
   }, []);
 
   async function onRedeem(voucherId: string) {
-    if (!state?.wallet?.credentialId || !state.wallet.creationTx) return;
+    const wallet = state?.wallet;
+    const passkey = wallet?.mode === "passkey" && wallet.credentialId && wallet.creationTx;
+    const stellar = wallet?.mode === "stellar";
+    if (!wallet || (!passkey && !stellar)) return;
     setError("");
     setNote("");
     setPendingId(voucherId);
     try {
-      await unlockSmartWallet(state.wallet.credentialId, state.wallet.contractId);
-      const result = await redeemVoucher(voucherId);
+      let signature: string | undefined;
+      if (passkey && wallet.credentialId) await unlockSmartWallet(wallet.credentialId, wallet.contractId);
+      if (stellar) signature = await signWalletAction("redeem", voucherId, wallet.contractId);
+      const result = await redeemVoucher(voucherId, signature);
       if (!result.ok) setError(result.error);
-      else setNote(`${result.amount} USDC released from escrow and the voucher is used.`);
+      else setNote(`${result.amount} USDC sent on testnet. Tx ${result.txHash.slice(0, 10)}…`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "The passkey prompt failed.");
     } finally {
@@ -43,14 +49,14 @@ export function RedeemPanel() {
       <PageTitle
         kicker="Redeem"
         title="Use it once. Then it pays."
-        body="Redeem signs with the passkey, marks the voucher used, and releases that milestone from escrow."
+        body="Redeem signs with the connected Stellar wallet, then sends that voucher's USDC from the escrow account."
       />
 
       {!state ? (
         <p className="mt-8 font-bold">Loading vouchers…</p>
       ) : !state.wallet ? (
         <div className="kt-sticker mt-8 max-w-xl rounded-[28px] bg-(--butter) p-6">
-          <p className="text-lg font-bold">Create a passkey wallet before redeeming.</p>
+          <p className="text-lg font-bold">Connect Windows Hello or a Stellar wallet before redeeming.</p>
           <a href="/wallet" className="kt-btn mt-4 inline-block rounded-full bg-(--ink) px-5 py-3 font-extrabold text-(--paper)">
             Open wallet
           </a>
@@ -87,7 +93,7 @@ export function RedeemPanel() {
                   onClick={() => onRedeem(voucher.id)}
                   className="kt-btn rounded-full bg-(--tang) px-5 py-3 font-extrabold disabled:opacity-50"
                 >
-                  {used ? "Already used" : pendingId === voucher.id ? "Signing…" : "Redeem"}
+                  {used ? "Already used" : pendingId === voucher.id ? "Waiting for the wallet…" : "Redeem"}
                 </button>
               </li>
             );
