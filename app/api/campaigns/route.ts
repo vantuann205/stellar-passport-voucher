@@ -21,6 +21,7 @@ export async function POST(request: Request) {
       minScore?: number;
       voucherValue?: number;
       supply?: number;
+      receiver?: string;
     };
     const project = body.project?.trim() ?? "";
     const name = body.name?.trim() ?? "";
@@ -28,6 +29,7 @@ export async function POST(request: Request) {
     const minScore = Number(body.minScore);
     const voucherValue = Number(body.voucherValue);
     const supply = Number(body.supply);
+    const receiver = body.receiver?.trim() ?? "";
     if (project.length < 2) return NextResponse.json({ error: "Project name needs at least 2 characters." }, { status: 400 });
     if (name.length < 3) return NextResponse.json({ error: "Campaign name needs at least 3 characters." }, { status: 400 });
     if (summary.length < 12) return NextResponse.json({ error: "Describe who the voucher is for." }, { status: 400 });
@@ -40,6 +42,9 @@ export async function POST(request: Request) {
     if (!Number.isInteger(supply) || supply < 1 || supply > 5) {
       return NextResponse.json({ error: "Supply must be a whole number from 1 to 5." }, { status: 400 });
     }
+    if (!/^G[A-Z2-7]{55}$/.test(receiver)) {
+      return NextResponse.json({ error: "Payout must be a 56-character Stellar G account." }, { status: 400 });
+    }
 
     const campaign = await createCampaignRecord({
       project,
@@ -48,6 +53,7 @@ export async function POST(request: Request) {
       minScore,
       voucherValue,
       supply,
+      receiver,
     });
     return NextResponse.json(campaign, { status: 201 });
   } catch (error) {
