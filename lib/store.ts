@@ -109,6 +109,7 @@ export interface NewCampaignInput {
   minScore: number;
   voucherValue: number;
   supply: number;
+  receiver: string;
 }
 
 export async function createCampaign(input: NewCampaignInput): Promise<Campaign> {
