@@ -18,6 +18,7 @@ const drops = [
   "DROP FUNCTION IF EXISTS claim_voucher(text, text, text)",
   "DROP TABLE IF EXISTS disbursements CASCADE",
   "DROP TABLE IF EXISTS vouchers CASCADE",
+  "DROP TABLE IF EXISTS escrow_roles CASCADE",
   "DROP TABLE IF EXISTS escrow_signers CASCADE",
   "DROP TABLE IF EXISTS escrows CASCADE",
   "DROP TABLE IF EXISTS campaigns CASCADE",
