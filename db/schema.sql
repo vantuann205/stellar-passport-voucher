@@ -39,9 +39,10 @@ CREATE TABLE escrows (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 
-CREATE TABLE escrow_signers (
+CREATE TABLE escrow_roles (
   escrow_id uuid PRIMARY KEY REFERENCES escrows(id) ON DELETE CASCADE,
-  secret text NOT NULL
+  receiver text NOT NULL,
+  resolver text NOT NULL
 );
 
 CREATE TABLE passport_scores (
