@@ -5,12 +5,22 @@ import type { DeployedWallet } from "@/lib/passkey";
 
 export interface WalletState {
   label: string;
-  mode: "passkey" | "demo";
+  mode: "passkey" | "stellar";
   contractId: string;
   credentialId?: string;
   creationTx?: string;
   network?: string;
   usdc: number;
+}
+
+export interface PassportState {
+  handle: string;
+  score: number;
+  githubVerified: boolean;
+  badges: string[];
+  payments: number;
+  ageDays: number;
+  hasTrustline: boolean;
 }
 
 export interface Voucher {
@@ -19,10 +29,12 @@ export interface Voucher {
   status: "claimed" | "redeemed";
   claimedAt: string;
   redeemedAt?: string;
+  releaseTx?: string;
 }
 
 export interface DemoState {
   wallet: WalletState | null;
+  passport: PassportState | null;
   campaigns: Campaign[];
   vouchers: Voucher[];
 }
@@ -65,6 +77,16 @@ export function subscribe(listener: () => void) {
   };
 }
 
+export async function connectExternalWallet(session: { label: string; address: string }) {
+  await readJson(await fetch("/api/wallets/stellar", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(session),
+  }));
+  window.localStorage.setItem(CONTRACT_KEY, session.address);
+  notify();
+}
+
 export async function connectWallet(session: DeployedWallet) {
   await readJson(await fetch("/api/wallets", {
     method: "POST",
@@ -87,8 +109,6 @@ export interface NewCampaignInput {
   minScore: number;
   voucherValue: number;
   supply: number;
-  requiresGithub: boolean;
-  requiresBadge: string;
 }
 
 export async function createCampaign(input: NewCampaignInput): Promise<Campaign> {
@@ -103,13 +123,13 @@ export async function createCampaign(input: NewCampaignInput): Promise<Campaign>
 
 export type ClaimResult = { ok: true; voucher: Voucher } | { ok: false; error: string };
 
-export async function claimVoucher(campaignId: string, passportHandle: string): Promise<ClaimResult> {
+export async function claimVoucher(campaignId: string, signature?: string): Promise<ClaimResult> {
   const contractId = rememberedContract();
-  if (!contractId) return { ok: false, error: "Create a passkey wallet before claiming." };
+  if (!contractId) return { ok: false, error: "Connect a wallet before claiming." };
   const response = await fetch("/api/claims", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ contractId, campaignId, passportHandle }),
+    body: JSON.stringify({ contractId, campaignId, signature }),
   });
   const body = (await response.json()) as ClaimResult & { error?: string };
   if (!response.ok || !body.ok) return { ok: false, error: body.error || "The claim was rejected." };
@@ -117,15 +137,15 @@ export async function claimVoucher(campaignId: string, passportHandle: string): 
   return body;
 }
 
-export type RedeemResult = { ok: true; amount: number } | { ok: false; error: string };
+export type RedeemResult = { ok: true; amount: number; txHash: string } | { ok: false; error: string };
 
-export async function redeemVoucher(voucherId: string): Promise<RedeemResult> {
+export async function redeemVoucher(voucherId: string, signature?: string): Promise<RedeemResult> {
   const contractId = rememberedContract();
-  if (!contractId) return { ok: false, error: "The passkey wallet is missing." };
+  if (!contractId) return { ok: false, error: "Connect a wallet before redeeming." };
   const response = await fetch("/api/redeems", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ contractId, voucherId }),
+    body: JSON.stringify({ contractId, voucherId, signature }),
   });
   const body = (await response.json()) as RedeemResult & { error?: string };
   if (!response.ok || !body.ok) return { ok: false, error: body.error || "The redeem was rejected." };
