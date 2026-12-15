@@ -10,8 +10,9 @@ import {
 import { STELLAR_NETWORK } from "./network";
 
 export const USDC_CODE = "USDC";
-export const USDC_ISSUER = "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5";
+export const USDC_ISSUER = STELLAR_NETWORK.usdcIssuer;
 export const USDC_ASSET = new Asset(USDC_CODE, USDC_ISSUER);
+export const USDC_SAC = STELLAR_NETWORK.usdcSac;
 
 const server = new Horizon.Server(STELLAR_NETWORK.horizonUrl);
 
@@ -24,25 +25,24 @@ function chainError(error: unknown) {
 
 async function loadAccount(publicKey: string) {
   let last: unknown;
-  for (let attempt = 0; attempt < 5; attempt += 1) {
+  for (let attempt = 0; attempt < 8; attempt += 1) {
     try {
       return await server.loadAccount(publicKey);
     } catch (error) {
       last = error;
-      await new Promise((resolve) => setTimeout(resolve, 800));
+      await new Promise((resolve) => setTimeout(resolve, 700));
     }
   }
   throw last instanceof Error ? last : new Error("Horizon could not see that account yet.");
 }
 
-async function submit(keypair: Keypair, operations: ReturnType<typeof Operation.payment>[]) {
+async function submit(keypair: Keypair, operations: Parameters<TransactionBuilder["addOperation"]>[0][]) {
   try {
     const account = await loadAccount(keypair.publicKey());
     const tx = new TransactionBuilder(account, {
       fee: BASE_FEE,
       networkPassphrase: Networks.TESTNET,
-    })
-      .setTimeout(180);
+    }).setTimeout(180);
     for (const operation of operations) tx.addOperation(operation);
     const built = tx.build();
     built.sign(keypair);
@@ -57,7 +57,9 @@ export async function fundWithFriendbot(publicKey: string) {
   const response = await fetch(`https://friendbot.stellar.org?addr=${encodeURIComponent(publicKey)}`);
   if (!response.ok) {
     const text = await response.text();
-    throw new Error(`Friendbot refused the account: ${text.slice(0, 160)}`);
+    if (!text.toLowerCase().includes("already")) {
+      throw new Error(`Friendbot refused the account: ${text.slice(0, 160)}`);
+    }
   }
 }
 
@@ -99,44 +101,23 @@ export async function accountActivity(publicKey: string) {
   };
 }
 
-export async function openEscrowAccount(budget: string) {
-  const keypair = Keypair.random();
-  await fundWithFriendbot(keypair.publicKey());
-  await submit(keypair, [Operation.changeTrust({ asset: USDC_ASSET })]);
-  const fundTx = await submit(keypair, [
-    Operation.pathPaymentStrictReceive({
-      sendAsset: Asset.native(),
-      sendMax: "200",
-      destination: keypair.publicKey(),
-      destAsset: USDC_ASSET,
-      destAmount: budget,
-    }),
-  ]);
-  const balance = await readUsdcBalance(keypair.publicKey());
-  if (Number(balance) + 0.0000001 < Number(budget)) {
-    throw new Error("The escrow account did not receive the USDC budget.");
-  }
-  return {
-    publicKey: keypair.publicKey(),
-    secret: keypair.secret(),
-    fundTx,
-    balance,
-  };
+export async function trustUsdc(keypair: Keypair) {
+  return submit(keypair, [Operation.changeTrust({ asset: USDC_ASSET })]);
 }
 
-export async function releaseUsdc(secret: string, destination: string, amount: string) {
-  if (!destination.startsWith("G")) {
-    throw new Error("This escrow pays a Stellar account. Contract wallets cannot receive classic USDC yet.");
-  }
-  const keypair = Keypair.fromSecret(secret);
-  const destinationAccount = Keypair.fromPublicKey(destination);
-  await loadAccount(destinationAccount.publicKey());
-  const txHash = await submit(keypair, [
-    Operation.payment({
-      destination,
-      asset: USDC_ASSET,
-      amount,
+export async function swapXlmForUsdc(keypair: Keypair, usdcAmount: number) {
+  const dest = usdcAmount.toFixed(7);
+  return submit(keypair, [
+    Operation.pathPaymentStrictReceive({
+      sendAsset: Asset.native(),
+      sendMax: "400",
+      destination: keypair.publicKey(),
+      destAsset: USDC_ASSET,
+      destAmount: dest,
     }),
   ]);
-  return txHash;
+}
+
+export function money(value: number) {
+  return value.toFixed(7).replace(/\.?0+$/, "") || "0";
 }
