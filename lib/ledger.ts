@@ -1,5 +1,9 @@
 import { sql } from "@/lib/db";
-import { USDC_CODE, USDC_ISSUER, accountActivity, openEscrowAccount, readUsdcBalance, releaseUsdc } from "@/lib/usdc";
+import { Keypair } from "@stellar/stellar-sdk";
+import { USDC_CODE, USDC_ISSUER, accountActivity, fundWithFriendbot, readUsdcBalance } from "@/lib/usdc";
+import { fundPlatformUsdc } from "@/lib/platform";
+import { reflectorQuotes } from "@/lib/reflector";
+import { deployAndFundEscrow, escrowBalance, releaseEscrow } from "@/lib/trustless";
 
 export interface LedgerCampaign {
   id: string;
@@ -17,6 +21,7 @@ export interface LedgerCampaign {
   fundTx: string;
   locked: number;
   asset: "USDC";
+  xlmUsd?: number;
 }
 
 export interface LedgerWallet {
@@ -58,7 +63,7 @@ export interface LedgerSession {
 const DB_ERRORS: Record<string, string> = {
   wallet_required: "Connect a Stellar wallet before this action.",
   signature_rejected: "The wallet signature did not match this account.",
-  passkey_required: "USDC is paid to a Stellar account. Connect Varial, Rabet, LOBSTR, xBull, or MetaMask.",
+  passkey_required: "Unlock the Passkey Kit smart wallet before this action.",
   campaign_missing: "That campaign is not in the ledger.",
   campaign_closed: "This campaign is closed.",
   score_too_low: "This account's on-chain score is below the campaign gate.",
@@ -76,7 +81,18 @@ export function ledgerError(error: unknown) {
   for (const [code, message] of Object.entries(DB_ERRORS)) {
     if (text.includes(code)) return message;
   }
-  if (text.startsWith("Stellar rejected") || text.startsWith("Friendbot") || text.startsWith("The escrow") || text.startsWith("This Stellar") || text.startsWith("The USDC is in")) return text;
+  if (
+    text.startsWith("Stellar rejected") ||
+    text.startsWith("Friendbot") ||
+    text.startsWith("The escrow") ||
+    text.startsWith("This Stellar") ||
+    text.startsWith("The USDC is in") ||
+    text.startsWith("Trustless Work") ||
+    text.startsWith("Reflector") ||
+    text.startsWith("PLATFORM_SECRET")
+  ) {
+    return text;
+  }
   return "The ledger rejected that change.";
 }
 
@@ -105,6 +121,7 @@ function mapCampaign(row: Record<string, unknown>, locked: number): LedgerCampai
     fundTx: String(row.fund_tx),
     locked,
     asset: "USDC",
+    xlmUsd: typeof row.xlm_usd === "number" ? row.xlm_usd : undefined,
   };
 }
 
@@ -152,6 +169,7 @@ const CAMPAIGN_SQL = `
 
 async function lockedBalance(accountId: string, fallback: number) {
   try {
+    if (accountId.startsWith("C")) return await escrowBalance(accountId);
     return num(await readUsdcBalance(accountId));
   } catch {
     return fallback;
@@ -159,17 +177,31 @@ async function lockedBalance(accountId: string, fallback: number) {
 }
 
 export async function listCampaigns() {
+  const quotes = await reflectorQuotes().catch(() => null);
   const rows = await sql().query(`${CAMPAIGN_SQL} ORDER BY c.created_at DESC`);
   const campaigns: LedgerCampaign[] = [];
   for (const row of rows as Record<string, unknown>[]) {
     const deposited = num(row.voucher_value) * num(row.supply);
     const locked = await lockedBalance(String(row.escrow_id), deposited);
-    campaigns.push(mapCampaign(row, locked));
+    campaigns.push(mapCampaign({ ...row, xlm_usd: quotes?.xlm.usd }, locked));
   }
   return campaigns;
 }
 
+function passkeyPassport(address: string): LedgerPassport {
+  return {
+    handle: `${address.slice(0, 4)}…${address.slice(-4)}`,
+    score: 45,
+    githubVerified: false,
+    badges: ["passkey"],
+    payments: 0,
+    ageDays: 1,
+    hasTrustline: false,
+  };
+}
+
 async function passportFor(address: string): Promise<LedgerPassport | null> {
+  if (address.startsWith("C")) return passkeyPassport(address);
   if (!address.startsWith("G")) return null;
   try {
     const activity = await accountActivity(address);
@@ -247,7 +279,7 @@ export async function assertWallet(
   `;
   const row = rows[0] as Record<string, unknown> | undefined;
   if (!row) throw new Error("wallet_required");
-  if (row.mode === "passkey") throw new Error("passkey_required");
+  if (row.mode === "passkey" && row.credential_id && row.creation_tx) return;
   if (row.mode === "stellar" && proof?.signature) {
     const { verifyStellarSignature, walletActionMessage } = await import("@/lib/verify-stellar-signature");
     const message = walletActionMessage(proof.action, proof.subject, contractId);
@@ -273,10 +305,25 @@ export async function createCampaignRecord(input: {
   minScore: number;
   voucherValue: number;
   supply: number;
+  receiver: string;
 }) {
+  if (!/^G[A-Z2-7]{55}$/.test(input.receiver)) {
+    throw new Error("Payout must be a Stellar G account so Trustless Work can send USDC.");
+  }
   const budget = Math.round(input.voucherValue * input.supply * 1e7) / 1e7;
-  const opened = await openEscrowAccount(money(budget));
+  const quotes = await reflectorQuotes();
+  await fundPlatformUsdc(Math.max(budget + 0.2, 0.7));
+  const resolver = Keypair.random();
+  await fundWithFriendbot(resolver.publicKey()).catch(() => undefined);
   const id = slug(input.name);
+  const opened = await deployAndFundEscrow({
+    engagementId: id,
+    title: input.name,
+    description: `${input.summary} Reflector XLM/USD ${quotes.xlm.usd.toFixed(6)} at ${quotes.xlm.timestamp}.`,
+    amount: budget,
+    receiver: input.receiver,
+    resolver: resolver.publicKey(),
+  });
   try {
     await sql()`
       WITH issuer AS (
@@ -295,16 +342,16 @@ export async function createCampaignRecord(input: {
       ),
       esc AS (
         INSERT INTO escrows (campaign_id, account_id, fund_tx, deposited)
-        SELECT camp.id, ${opened.publicKey}, ${opened.fundTx}, ${budget}
+        SELECT camp.id, ${opened.contractId}, ${opened.fundTx || opened.deployTx || opened.contractId}, ${budget}
         FROM camp
         RETURNING id
       )
-      INSERT INTO escrow_signers (escrow_id, secret)
-      SELECT esc.id, ${opened.secret}
+      INSERT INTO escrow_roles (escrow_id, receiver, resolver)
+      SELECT esc.id, ${input.receiver}, ${resolver.publicKey()}
       FROM esc
     `;
   } catch (error) {
-    throw new Error(`The USDC is in ${opened.publicKey} (${opened.fundTx}) but the ledger did not save the campaign. ${error instanceof Error ? error.message : ""}`);
+    throw new Error(`The Trustless Work escrow is ${opened.contractId} but the ledger did not save the campaign. ${error instanceof Error ? error.message : ""}`);
   }
   const campaigns = await listCampaigns();
   const campaign = campaigns.find((item) => item.id === id);
@@ -313,12 +360,11 @@ export async function createCampaignRecord(input: {
 }
 
 export async function claimRecord(contractId: string, campaignId: string) {
-  let activity: Awaited<ReturnType<typeof accountActivity>>;
-  try {
-    activity = await accountActivity(contractId);
-  } catch {
-    throw new Error("This Stellar account is not on testnet yet. Fund it with Friendbot, then claim.");
-  }
+  const activity = contractId.startsWith("C")
+    ? { score: 45, payments: 0, ageDays: 1, hasTrustline: false }
+    : await accountActivity(contractId).catch(() => {
+        throw new Error("This Stellar account is not on testnet yet. Fund it with Friendbot, then claim.");
+      });
   const db = sql();
   const wallets = await db`SELECT id FROM wallets WHERE contract_id = ${contractId} LIMIT 1`;
   const wallet = wallets[0] as { id: string } | undefined;
@@ -360,23 +406,23 @@ export async function claimRecord(contractId: string, campaignId: string) {
 export async function redeemRecord(contractId: string, voucherId: string) {
   const db = sql();
   const rows = await db`
-    SELECT v.id, v.status, c.voucher_value, e.id AS escrow_id, e.account_id, s.secret, w.id AS wallet_id
+    SELECT v.id, v.status, c.voucher_value, e.id AS escrow_id, e.account_id, r.receiver, w.id AS wallet_id
     FROM vouchers v
     JOIN campaigns c ON c.id = v.campaign_id
     JOIN escrows e ON e.campaign_id = c.id
-    JOIN escrow_signers s ON s.escrow_id = e.id
+    JOIN escrow_roles r ON r.escrow_id = e.id
     JOIN wallets w ON w.id = v.wallet_id
     WHERE v.id = ${voucherId} AND w.contract_id = ${contractId}
     LIMIT 1
   `;
   const row = rows[0] as
-    | { id: string; status: string; voucher_value: string; escrow_id: string; account_id: string; secret: string; wallet_id: string }
+    | { id: string; status: string; voucher_value: string; escrow_id: string; account_id: string; receiver: string; wallet_id: string }
     | undefined;
   if (!row) throw new Error("voucher_missing");
   if (row.status === "redeemed") throw new Error("already_redeemed");
   if (row.status === "releasing") throw new Error("release_busy");
   const amount = money(num(row.voucher_value));
-  const balance = num(await readUsdcBalance(row.account_id));
+  const balance = await lockedBalance(row.account_id, num(amount));
   if (balance + 0.0000001 < num(amount)) throw new Error("escrow_short");
   const marked = await db`
     UPDATE vouchers SET status = 'releasing'
@@ -386,7 +432,7 @@ export async function redeemRecord(contractId: string, voucherId: string) {
   if (!marked[0]) throw new Error("release_busy");
   let txHash = "";
   try {
-    txHash = await releaseUsdc(row.secret, contractId, amount);
+    txHash = await releaseEscrow(row.account_id);
     await db`
       UPDATE vouchers
       SET status = 'redeemed', release_tx = ${txHash}, redeemed_at = now()
