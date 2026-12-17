@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { createSmartWallet, unlockSmartWallet } from "@/lib/passkey";
-import { connectExternalWallet, connectWallet, disconnectWallet, loadState, subscribe, type DemoState } from "@/lib/store";
+import { connectExternalWallet, connectWallet, disconnectWallet, dripFaucet, loadState, subscribe, type DemoState } from "@/lib/store";
 import { connectStellarWallet, disconnectStellarWallet, listStellarWallets, type StellarWalletChoice } from "@/lib/stellar-wallet";
 import { Frame, PageTitle } from "./Frame";
 
@@ -50,6 +50,22 @@ export function WalletPanel() {
       setNote(`${session.label} is connected on Stellar testnet. Claim and redeem will ask this wallet to sign.`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "The wallet did not connect.");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  async function onFaucet() {
+    if (!state?.wallet) return;
+    setError("");
+    setNote("");
+    setPending(true);
+    try {
+      const result = await dripFaucet();
+      if (!result.ok) setError(result.error);
+      else setNote(result.note);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "The faucet did not send funds.");
     } finally {
       setPending(false);
     }
@@ -144,6 +160,9 @@ export function WalletPanel() {
           {note && <p className="mt-4 rounded-2xl bg-(--butter) px-4 py-3 font-bold">{note}</p>}
           {error && <p role="alert" className="mt-4 rounded-2xl bg-(--pink) px-4 py-3 font-bold">{error}</p>}
           <div className="mt-5 flex flex-wrap gap-3">
+            <button type="button" onClick={onFaucet} disabled={pending} className="kt-btn rounded-full bg-(--tang) px-5 py-3 font-extrabold disabled:opacity-70">
+              {pending ? "Sending testnet funds…" : "Demo faucet"}
+            </button>
             <button type="button" onClick={onCopy} className="kt-btn rounded-full bg-(--paper) px-5 py-3 font-extrabold">
               Copy contract
             </button>
