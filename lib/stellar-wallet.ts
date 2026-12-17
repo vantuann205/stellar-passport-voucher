@@ -12,8 +12,75 @@ export interface StellarWalletChoice {
 }
 
 const ALLOWED = ["varial", "rabet", "lobstr", "xbull", "metamask"] as const;
+const STELLAR_SNAP = "npm:stellar-snap";
 
 let ready = false;
+const MODULE_KEY = "spv-wallet-module";
+
+function rememberModule(id: string) {
+  try {
+    window.sessionStorage.setItem(MODULE_KEY, id);
+  } catch {
+    /* ignore */
+  }
+}
+
+function isMetaMaskWallet() {
+  try {
+    if (window.sessionStorage.getItem(MODULE_KEY) === "metamask") return true;
+    const raw = window.localStorage.getItem("spv-wallet");
+    if (raw && JSON.parse(raw).label === "MetaMask") return true;
+  } catch {
+    /* ignore */
+  }
+  return false;
+}
+
+type EthereumProvider = {
+  request: (args: { method: string; params?: unknown }) => Promise<unknown>;
+};
+
+function metamaskProvider() {
+  const ethereum = (window as Window & { ethereum?: EthereumProvider }).ethereum;
+  if (!ethereum) throw new Error("Install MetaMask, unlock it, then tap MetaMask again.");
+  return ethereum;
+}
+
+async function invokeStellarSnap(method: string, params?: Record<string, unknown>) {
+  const ethereum = metamaskProvider();
+  if (method === "connect") {
+    return ethereum.request({
+      method: "wallet_requestSnaps",
+      params: { [STELLAR_SNAP]: {} },
+    });
+  }
+  return ethereum.request({
+    method: "wallet_invokeSnap",
+    params: {
+      snapId: STELLAR_SNAP,
+      request: params ? { method, params } : { method },
+    },
+  });
+}
+
+function stellarAddress(value: unknown) {
+  if (typeof value === "string" && value.startsWith("G") && value.length >= 56) return value;
+  if (value && typeof value === "object" && "address" in value) {
+    const address = String((value as { address: unknown }).address);
+    if (address.startsWith("G") && address.length >= 56) return address;
+  }
+  throw new Error("MetaMask did not return a Stellar account.");
+}
+
+function signedXdr(value: unknown) {
+  if (typeof value === "string" && value.length > 40) return value;
+  if (value && typeof value === "object") {
+    const record = value as { signedTxXdr?: string; xdr?: string; transaction?: string };
+    const xdr = record.signedTxXdr || record.xdr || record.transaction;
+    if (xdr) return xdr;
+  }
+  throw new Error("MetaMask did not sign the transaction.");
+}
 
 function allowedModules() {
   return defaultModules({
@@ -64,6 +131,12 @@ export async function connectStellarWallet(moduleId: string) {
   const name = choice?.name ?? "That wallet";
   try {
     StellarWalletsKit.setWallet(moduleId);
+    rememberModule(moduleId);
+    if (moduleId === "metamask") {
+      await invokeStellarSnap("connect");
+      const address = stellarAddress(await invokeStellarSnap("getAddress", { testnet: true }));
+      return { address, label: name };
+    }
     const { address } = await StellarWalletsKit.fetchAddress();
     if (!address.startsWith("G") || address.length < 50) {
       throw new Error(`${name} did not return a Stellar account.`);
@@ -88,6 +161,17 @@ export async function signWalletAction(action: "claim" | "redeem", subject: stri
   ensureKit();
   const message = `PassportPerks testnet\n${action}\n${subject}\n${address}`;
   try {
+    if (isMetaMaskWallet()) {
+      const signed = await invokeStellarSnap("signStr", { message, testnet: true });
+      const text =
+        typeof signed === "string"
+          ? signed
+          : signed && typeof signed === "object" && "signedMessage" in signed
+            ? String((signed as { signedMessage: unknown }).signedMessage)
+            : "";
+      if (!text) throw new Error("MetaMask did not sign that action.");
+      return text;
+    }
     const signed = await StellarWalletsKit.signMessage(message, {
       networkPassphrase: STELLAR_NETWORK.passphrase,
       address,
@@ -104,10 +188,13 @@ export async function signWalletAction(action: "claim" | "redeem", subject: stri
 export async function signUsdcTrustline(xdr: string, address: string) {
   ensureKit();
   try {
-    const { signedTxXdr } = await StellarWalletsKit.signTransaction(xdr, {
-      networkPassphrase: STELLAR_NETWORK.passphrase,
-      address,
-    });
+    const signedTxXdr =
+      isMetaMaskWallet()
+        ? signedXdr(await invokeStellarSnap("signTransaction", { transaction: xdr, testnet: true }))
+        : (await StellarWalletsKit.signTransaction(xdr, {
+            networkPassphrase: STELLAR_NETWORK.passphrase,
+            address,
+          })).signedTxXdr;
     const response = await fetch(`${STELLAR_NETWORK.horizonUrl}/transactions`, {
       method: "POST",
       headers: {
@@ -127,6 +214,7 @@ export async function signUsdcTrustline(xdr: string, address: string) {
 }
 
 export async function disconnectStellarWallet() {
+  rememberModule("");
   if (!ready) return;
   await StellarWalletsKit.disconnect();
 }
