@@ -20,6 +20,7 @@ const MODULE_KEY = "spv-wallet-module";
 function rememberModule(id: string) {
   try {
     window.sessionStorage.setItem(MODULE_KEY, id);
+    window.localStorage.setItem(MODULE_KEY, id);
   } catch {
     /* ignore */
   }
@@ -28,6 +29,7 @@ function rememberModule(id: string) {
 function isMetaMaskWallet() {
   try {
     if (window.sessionStorage.getItem(MODULE_KEY) === "metamask") return true;
+    if (window.localStorage.getItem(MODULE_KEY) === "metamask") return true;
     const raw = window.localStorage.getItem("spv-wallet");
     if (raw && JSON.parse(raw).label === "MetaMask") return true;
   } catch {
@@ -46,8 +48,14 @@ function metamaskProvider() {
   return ethereum;
 }
 
-async function invokeStellarSnap(method: string, params?: Record<string, unknown>) {
+async function wakeMetamask() {
   const ethereum = metamaskProvider();
+  await ethereum.request({ method: "eth_requestAccounts" });
+  return ethereum;
+}
+
+async function invokeStellarSnap(method: string, params?: Record<string, unknown>) {
+  const ethereum = await wakeMetamask();
   if (method === "connect") {
     return ethereum.request({
       method: "wallet_requestSnaps",
@@ -97,10 +105,29 @@ function ensureKit() {
   ready = true;
 }
 
+function errorText(error: unknown) {
+  if (error instanceof Error && error.message) return error.message;
+  if (!error || typeof error !== "object") return String(error ?? "");
+  const record = error as {
+    message?: string;
+    ext?: string;
+    data?: { message?: string };
+    error?: { message?: string };
+  };
+  return record.message || record.data?.message || record.error?.message || record.ext || "";
+}
+
 function walletError(error: unknown, name = "That wallet") {
-  if (error instanceof Error && error.message) return error;
-  const record = error as { message?: string; ext?: string } | undefined;
-  const text = record?.message || record?.ext || "";
+  const text = errorText(error);
+  if (error instanceof Error && error.message && !/disconnected from all chains|unknown network passphrase/i.test(error.message)) {
+    return error;
+  }
+  if (/disconnected from all chains/i.test(text)) {
+    return new Error("Unlock MetaMask and select any Ethereum network (Ethereum Mainnet is fine). Then tap MetaMask again so the Stellar Snap can sign on testnet.");
+  }
+  if (/unknown network passphrase/i.test(text)) {
+    return new Error("MetaMask's built-in Stellar chain is mainnet-only. Unlock MetaMask, stay on an Ethereum network, and allow the Stellar Snap for testnet.");
+  }
   if (/not (installed|connected)|is not connected/i.test(text)) {
     return new Error(`${name} is not installed or not unlocked. Install the extension, unlock it, allow this site, then tap connect again.`);
   }
@@ -130,28 +157,30 @@ export async function connectStellarWallet(moduleId: string) {
   const choice = listStellarWallets().find((item) => item.id === moduleId);
   const name = choice?.name ?? "That wallet";
   try {
-    StellarWalletsKit.setWallet(moduleId);
     rememberModule(moduleId);
     if (moduleId === "metamask") {
       await invokeStellarSnap("connect");
       const address = stellarAddress(await invokeStellarSnap("getAddress", { testnet: true }));
       return { address, label: name };
     }
+    StellarWalletsKit.setWallet(moduleId);
     const { address } = await StellarWalletsKit.fetchAddress();
     if (!address.startsWith("G") || address.length < 50) {
       throw new Error(`${name} did not return a Stellar account.`);
     }
     return { address, label: name };
   } catch (error) {
-    try {
-      const supported = await StellarWalletsKit.refreshSupportedWallets();
-      const meta = supported.find((item) => item.id === moduleId);
-      if (meta && !meta.isAvailable) {
-        if (choice?.url) window.open(choice.url, "_blank", "noopener,noreferrer");
-        throw new Error(`Install ${name} (${choice?.url ?? "the wallet site"}), unlock it, then tap connect again.`);
+    if (moduleId !== "metamask") {
+      try {
+        const supported = await StellarWalletsKit.refreshSupportedWallets();
+        const meta = supported.find((item) => item.id === moduleId);
+        if (meta && !meta.isAvailable) {
+          if (choice?.url) window.open(choice.url, "_blank", "noopener,noreferrer");
+          throw new Error(`Install ${name} (${choice?.url ?? "the wallet site"}), unlock it, then tap connect again.`);
+        }
+      } catch (hint) {
+        if (hint instanceof Error && hint.message.startsWith("Install ")) throw hint;
       }
-    } catch (hint) {
-      if (hint instanceof Error && hint.message.startsWith("Install ")) throw hint;
     }
     throw walletError(error, name);
   }
