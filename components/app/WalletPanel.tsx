@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { createSmartWallet, unlockSmartWallet } from "@/lib/passkey";
 import { connectExternalWallet, connectWallet, disconnectWallet, dripFaucet, loadState, subscribe, type DemoState } from "@/lib/store";
-import { connectStellarWallet, disconnectStellarWallet, listStellarWallets, type StellarWalletChoice } from "@/lib/stellar-wallet";
+import { connectStellarWallet, connectStellarWalletPicker, disconnectStellarWallet, listStellarWallets, type StellarWalletChoice } from "@/lib/stellar-wallet";
 import { Frame, PageTitle } from "./Frame";
 
 export function WalletPanel() {
@@ -41,16 +41,32 @@ export function WalletPanel() {
     }
   }
 
+  async function finishStellarConnect(session: { label: string; address: string }) {
+    await connectExternalWallet({ label: session.label, address: session.address });
+    setNote(`${session.label} is connected on Stellar testnet. Claim and redeem will ask this wallet to sign.`);
+  }
+
   async function onConnect(choice: StellarWalletChoice) {
     setError("");
     setNote("");
     setPending(true);
     try {
-      const session = await connectStellarWallet(choice.id);
-      await connectExternalWallet({ label: session.label, address: session.address });
-      setNote(`${session.label} is connected on Stellar testnet. Claim and redeem will ask this wallet to sign.`);
+      await finishStellarConnect(await connectStellarWallet(choice.id));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "The wallet did not connect.");
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setPending(false);
+    }
+  }
+
+  async function onPickWallet() {
+    setError("");
+    setNote("");
+    setPending(true);
+    try {
+      await finishStellarConnect(await connectStellarWalletPicker());
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
     } finally {
       setPending(false);
     }
@@ -121,6 +137,17 @@ export function WalletPanel() {
       ) : !ready ? (
         <div className="mt-8">
           {error && <p role="alert" className="mb-4 rounded-2xl bg-(--pink) px-4 py-3 font-bold">{error}</p>}
+          <p className="mb-4 max-w-xl font-semibold opacity-80">
+            Stellar wallets need the browser extension installed and unlocked. If a tap fails, the install page opens. Windows Hello does not need an extension.
+          </p>
+          <button
+            type="button"
+            onClick={onPickWallet}
+            disabled={pending}
+            className="kt-btn mb-4 rounded-full bg-(--ink) px-5 py-3 font-extrabold text-(--paper) disabled:opacity-70"
+          >
+            {pending ? "Opening wallet…" : "Open Stellar wallet picker"}
+          </button>
           <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             <li>
               <button type="button" onClick={onCreate} disabled={pending} className="kt-sticker flex h-full w-full items-center gap-3 rounded-[24px] bg-(--butter) p-4 text-left disabled:opacity-70">

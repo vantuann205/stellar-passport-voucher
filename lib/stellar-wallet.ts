@@ -8,56 +8,111 @@ export interface StellarWalletChoice {
   id: string;
   name: string;
   icon: string;
+  url: string;
 }
 
+const ALLOWED = ["varial", "rabet", "lobstr", "xbull", "metamask"] as const;
+
 let ready = false;
+
+function allowedModules() {
+  return defaultModules({
+    filterBy: (module) => ALLOWED.includes(module.productId as (typeof ALLOWED)[number]),
+  });
+}
 
 function ensureKit() {
   if (ready) return;
   StellarWalletsKit.init({
-    modules: defaultModules(),
+    modules: allowedModules(),
     network: Networks.TESTNET,
+    authModal: {
+      showInstallLabel: true,
+      hideUnsupportedWallets: false,
+    },
   });
   ready = true;
 }
 
-const SHOWN_WALLETS = ["varial", "rabet", "lobstr", "xbull", "metamask"];
+function walletError(error: unknown, name = "That wallet") {
+  if (error instanceof Error && error.message) return error;
+  const record = error as { message?: string; ext?: string } | undefined;
+  const text = record?.message || record?.ext || "";
+  if (/not (installed|connected)|is not connected/i.test(text)) {
+    return new Error(`${name} is not installed or not unlocked. Install the extension, unlock it, allow this site, then tap connect again.`);
+  }
+  if (text) return new Error(text);
+  return new Error(`${name} did not connect. Unlock the extension, allow this site, and try again.`);
+}
 
 export function listStellarWallets(): StellarWalletChoice[] {
   ensureKit();
-  const choices = defaultModules().map((module) => ({
-    id: module.productId,
-    name: module.productName,
-    icon: module.productIcon,
-  }));
-  return SHOWN_WALLETS.flatMap((key) => {
-    const match = choices.find((choice) => choice.name.toLowerCase().replace(/[^a-z0-9]/g, "") === key);
-    return match ? [match] : [];
+  const modules = allowedModules();
+  return ALLOWED.flatMap((id) => {
+    const module = modules.find((item) => item.productId === id);
+    if (!module) return [];
+    return [
+      {
+        id: module.productId,
+        name: module.productName,
+        icon: module.productIcon,
+        url: module.productUrl,
+      },
+    ];
   });
 }
 
 export async function connectStellarWallet(moduleId: string) {
   ensureKit();
-  StellarWalletsKit.setWallet(moduleId);
-  const { address } = await StellarWalletsKit.fetchAddress();
-  if (!address.startsWith("G") || address.length < 50) {
-    throw new Error("That wallet did not return a Stellar account.");
-  }
   const choice = listStellarWallets().find((item) => item.id === moduleId);
-  return { address, label: choice?.name ?? "Stellar wallet" };
+  const name = choice?.name ?? "That wallet";
+  try {
+    const supported = await StellarWalletsKit.refreshSupportedWallets();
+    const meta = supported.find((item) => item.id === moduleId);
+    if (meta && !meta.isAvailable) {
+      if (choice?.url) window.open(choice.url, "_blank", "noopener,noreferrer");
+      throw new Error(`Install ${name} (${choice?.url ?? "the wallet site"}), unlock it, then tap connect again.`);
+    }
+    StellarWalletsKit.setWallet(moduleId);
+    const { address } = await StellarWalletsKit.fetchAddress();
+    if (!address.startsWith("G") || address.length < 50) {
+      throw new Error(`${name} did not return a Stellar account.`);
+    }
+    return { address, label: name };
+  } catch (error) {
+    throw walletError(error, name);
+  }
+}
+
+export async function connectStellarWalletPicker() {
+  ensureKit();
+  try {
+    const { address } = await StellarWalletsKit.authModal();
+    if (!address.startsWith("G") || address.length < 50) {
+      throw new Error("That wallet did not return a Stellar account.");
+    }
+    const selected = StellarWalletsKit.selectedModule;
+    return { address, label: selected?.productName ?? "Stellar wallet" };
+  } catch (error) {
+    throw walletError(error, "The wallet picker");
+  }
 }
 
 export async function signWalletAction(action: "claim" | "redeem", subject: string, address: string) {
   ensureKit();
   const message = `PassportPerks testnet\n${action}\n${subject}\n${address}`;
-  const signed = await StellarWalletsKit.signMessage(message, {
-    networkPassphrase: STELLAR_NETWORK.passphrase,
-    address,
-  });
-  if (signed.signerAddress && signed.signerAddress !== address) {
-    throw new Error("The signature came from a different account.");
+  try {
+    const signed = await StellarWalletsKit.signMessage(message, {
+      networkPassphrase: STELLAR_NETWORK.passphrase,
+      address,
+    });
+    if (signed.signerAddress && signed.signerAddress !== address) {
+      throw new Error("The signature came from a different account.");
+    }
+    return signed.signedMessage;
+  } catch (error) {
+    throw walletError(error, "The connected wallet");
   }
-  return signed.signedMessage;
 }
 
 export async function disconnectStellarWallet() {
