@@ -179,7 +179,7 @@ export function WalletPanel() {
           {error && <p role="alert" className="mt-4 rounded-2xl bg-(--pink) px-4 py-3 font-bold">{error}</p>}
           <div className="mt-5 flex flex-wrap gap-3">
             <button type="button" onClick={onFaucet} disabled={pending} className="kt-btn rounded-full bg-(--tang) px-5 py-3 font-extrabold disabled:opacity-70">
-              {pending ? "Sending testnet funds…" : "Demo faucet"}
+              {pending ? "Sending 10 USDC…" : "Get 10 testnet USDC"}
             </button>
             <button type="button" onClick={onCopy} className="kt-btn rounded-full bg-(--paper) px-5 py-3 font-extrabold">
               Copy contract

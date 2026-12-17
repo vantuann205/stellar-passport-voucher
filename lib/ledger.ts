@@ -455,7 +455,10 @@ export async function redeemRecord(contractId: string, voucherId: string) {
   return { amount: num(amount), txHash };
 }
 
+const FAUCET_USDC = 10;
+
 export async function dripFaucet(contractId: string) {
+  const drip = money(FAUCET_USDC);
   const rows = await sql()`
     SELECT mode, contract_id
     FROM wallets
@@ -466,13 +469,13 @@ export async function dripFaucet(contractId: string) {
   if (contractId.startsWith("G")) {
     const xlmTx = await fundWithFriendbot(contractId);
     const held = num(await readUsdcBalance(contractId).catch(() => "0"));
-    if (held >= 0.2) {
-      return { xlm: true, usdc: held, txHash: xlmTx, note: "This account already has testnet USDC." };
+    if (held >= FAUCET_USDC) {
+      return { xlm: true, usdc: held, txHash: xlmTx, note: `This account already has ${held} testnet USDC.` };
     }
-    await fundPlatformUsdc(0.5);
+    await fundPlatformUsdc(FAUCET_USDC + 1);
     try {
-      const txHash = await payUsdc(platformKey(), contractId, "0.2");
-      return { xlm: true, usdc: 0.2, txHash, note: "0.2 testnet USDC paid on-chain into this account." };
+      const txHash = await payUsdc(platformKey(), contractId, drip);
+      return { xlm: true, usdc: FAUCET_USDC, txHash, note: `${FAUCET_USDC} testnet USDC paid on-chain into this account.` };
     } catch (error) {
       const reason = error instanceof Error ? error.message : "USDC payment failed.";
       return {
@@ -485,12 +488,12 @@ export async function dripFaucet(contractId: string) {
   }
   if (!contractId.startsWith("C")) throw new Error("wallet_required");
   const held = num(await readSacBalance(contractId).catch(() => "0"));
-  if (held >= 0.2) {
-    return { xlm: false, usdc: held, txHash: "", note: "This Passkey wallet already has testnet USDC." };
+  if (held >= FAUCET_USDC) {
+    return { xlm: false, usdc: held, txHash: "", note: `This Passkey wallet already has ${held} testnet USDC.` };
   }
-  await fundPlatformUsdc(0.5);
-  const txHash = await payUsdc(platformKey(), contractId, "0.2");
-  return { xlm: false, usdc: 0.2, txHash, note: "0.2 testnet USDC paid on-chain into this Passkey wallet." };
+  await fundPlatformUsdc(FAUCET_USDC + 1);
+  const txHash = await payUsdc(platformKey(), contractId, drip);
+  return { xlm: false, usdc: FAUCET_USDC, txHash, note: `${FAUCET_USDC} testnet USDC paid on-chain into this Passkey wallet.` };
 }
 
 export async function healthCounts() {
