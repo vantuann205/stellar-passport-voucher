@@ -464,21 +464,22 @@ export async function dripFaucet(contractId: string) {
   `;
   if (!rows[0]) throw new Error("wallet_required");
   if (contractId.startsWith("G")) {
-    await fundWithFriendbot(contractId);
+    const xlmTx = await fundWithFriendbot(contractId);
     const held = num(await readUsdcBalance(contractId).catch(() => "0"));
     if (held >= 0.2) {
-      return { xlm: true, usdc: held, txHash: "", note: "This account already has testnet USDC." };
+      return { xlm: true, usdc: held, txHash: xlmTx, note: "This account already has testnet USDC." };
     }
     await fundPlatformUsdc(0.5);
     try {
       const txHash = await payUsdc(platformKey(), contractId, "0.2");
-      return { xlm: true, usdc: 0.2, txHash, note: "Friendbot sent XLM and 0.2 testnet USDC." };
-    } catch {
+      return { xlm: true, usdc: 0.2, txHash, note: "0.2 testnet USDC paid on-chain into this account." };
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : "USDC payment failed.";
       return {
         xlm: true,
         usdc: held,
-        txHash: "",
-        note: "XLM is in the account. Add a Circle USDC trustline in the wallet, tap faucet again, or redeem a voucher.",
+        txHash: xlmTx,
+        note: `XLM landed on-chain. USDC needs a Circle USDC trustline first. ${reason}`,
       };
     }
   }
@@ -489,7 +490,7 @@ export async function dripFaucet(contractId: string) {
   }
   await fundPlatformUsdc(0.5);
   const txHash = await payUsdc(platformKey(), contractId, "0.2");
-  return { xlm: false, usdc: 0.2, txHash, note: "0.2 testnet USDC sent to the Passkey Kit wallet." };
+  return { xlm: false, usdc: 0.2, txHash, note: "0.2 testnet USDC paid on-chain into this Passkey wallet." };
 }
 
 export async function healthCounts() {

@@ -11,6 +11,7 @@ export function RedeemPanel() {
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [note, setNote] = useState("");
+  const [lastTx, setLastTx] = useState("");
 
   useEffect(() => {
     const refresh = () => {
@@ -33,8 +34,12 @@ export function RedeemPanel() {
       if (passkey && wallet.credentialId) await unlockSmartWallet(wallet.credentialId, wallet.contractId);
       if (stellar) signature = await signWalletAction("redeem", voucherId, wallet.contractId);
       const result = await redeemVoucher(voucherId, signature);
-      if (!result.ok) setError(result.error);
-      else setNote(`${result.amount} USDC sent on testnet. Tx ${result.txHash.slice(0, 10)}…`);
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
+      setNote(`${result.amount} USDC paid on-chain into this wallet.`);
+      if (result.txHash) setLastTx(result.txHash);
     } catch (err) {
       setError(err instanceof Error ? err.message : "The passkey prompt failed.");
     } finally {
@@ -70,7 +75,16 @@ export function RedeemPanel() {
         </div>
       ) : (
         <ul className="mt-8 grid gap-4">
-          {note && <li className="rounded-2xl bg-(--mint) px-4 py-3 font-bold">{note}</li>}
+          {note && (
+            <li className="rounded-2xl bg-(--mint) px-4 py-3 font-bold">
+              {note}
+              {lastTx && (
+                <a className="mt-2 block break-all text-sm font-extrabold underline" href={`https://stellar.expert/explorer/testnet/tx/${lastTx}`}>
+                  Open the payment on stellar.expert
+                </a>
+              )}
+            </li>
+          )}
           {error && <li role="alert" className="rounded-2xl bg-(--pink) px-4 py-3 font-bold">{error}</li>}
           {vouchers.map((voucher) => {
             const campaign = state.campaigns.find((item) => item.id === voucher.campaignId);
@@ -86,6 +100,11 @@ export function RedeemPanel() {
                     </span>
                     <span className="ml-2 font-extrabold">{campaign?.voucherValue ?? 0} USDC</span>
                   </p>
+                  {voucher.releaseTx && (
+                    <a className="mt-2 inline-block text-sm font-extrabold underline" href={`https://stellar.expert/explorer/testnet/tx/${voucher.releaseTx}`}>
+                      Payment on stellar.expert
+                    </a>
+                  )}
                 </div>
                 <button
                   type="button"

@@ -12,6 +12,7 @@ export function WalletPanel() {
   const [error, setError] = useState("");
   const [note, setNote] = useState("");
   const [choices, setChoices] = useState<StellarWalletChoice[]>([]);
+  const [lastTx, setLastTx] = useState("");
 
   useEffect(() => {
     const refresh = () => {
@@ -62,8 +63,14 @@ export function WalletPanel() {
     setPending(true);
     try {
       const result = await dripFaucet();
-      if (!result.ok) setError(result.error);
-      else setNote(result.note);
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
+      setNote(result.note);
+      if (result.txHash) setLastTx(result.txHash);
+      const next = await loadState();
+      setState(next);
     } catch (err) {
       setError(err instanceof Error ? err.message : "The faucet did not send funds.");
     } finally {
@@ -155,9 +162,20 @@ export function WalletPanel() {
             )}
           </dl>
           <p className="mt-5 text-5xl font-black">{wallet.usdc.toFixed(2)} USDC</p>
-          <p className="font-semibold opacity-70">Released from redeemed vouchers</p>
+          <p className="font-semibold opacity-70">On-chain testnet balance in this wallet</p>
+          <a
+            className="mt-2 inline-block text-sm font-extrabold underline"
+            href={`https://stellar.expert/explorer/testnet/${wallet.contractId.startsWith("C") ? "contract" : "account"}/${wallet.contractId}`}
+          >
+            View wallet on stellar.expert
+          </a>
           <p className="mt-4 font-bold">{state.vouchers.length} voucher{state.vouchers.length === 1 ? "" : "s"} in this wallet</p>
           {note && <p className="mt-4 rounded-2xl bg-(--butter) px-4 py-3 font-bold">{note}</p>}
+          {lastTx && (
+            <a className="mt-2 inline-block break-all text-sm font-extrabold underline" href={`https://stellar.expert/explorer/testnet/tx/${lastTx}`}>
+              Open the faucet transaction {lastTx.slice(0, 12)}…
+            </a>
+          )}
           {error && <p role="alert" className="mt-4 rounded-2xl bg-(--pink) px-4 py-3 font-bold">{error}</p>}
           <div className="mt-5 flex flex-wrap gap-3">
             <button type="button" onClick={onFaucet} disabled={pending} className="kt-btn rounded-full bg-(--tang) px-5 py-3 font-extrabold disabled:opacity-70">

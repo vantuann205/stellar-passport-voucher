@@ -59,11 +59,15 @@ async function submit(keypair: Keypair, operations: Parameters<TransactionBuilde
 
 export async function fundWithFriendbot(publicKey: string) {
   const response = await fetch(`https://friendbot.stellar.org?addr=${encodeURIComponent(publicKey)}`);
-  if (!response.ok) {
-    const text = await response.text();
-    if (!text.toLowerCase().includes("already")) {
-      throw new Error(`Friendbot refused the account: ${text.slice(0, 160)}`);
-    }
+  const text = await response.text();
+  if (!response.ok && !text.toLowerCase().includes("already")) {
+    throw new Error(`Friendbot refused the account: ${text.slice(0, 160)}`);
+  }
+  try {
+    const body = JSON.parse(text) as { hash?: string };
+    return body.hash ?? "";
+  } catch {
+    return "";
   }
 }
 
