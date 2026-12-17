@@ -11,6 +11,7 @@ import {
   useTransform,
 } from "motion/react";
 import { ArrowDown, Fingerprint } from "lucide-react";
+import { AppLink } from "@/components/AppLink";
 import { EASE_OUT } from "./data";
 import { HoloCard } from "./HoloCard";
 import { FlyingVoucher, Magnetic } from "./ui";
@@ -115,10 +116,10 @@ export function Hero() {
             transition={{ duration: 0.8, ease: EASE_OUT, delay: 0.85 }}
           >
             <Magnetic>
-              <a href="/wallet" className="kt-btn inline-flex items-center gap-2 rounded-full bg-(--ink) px-7 py-4 text-lg font-extrabold text-(--paper)">
+              <AppLink href="/wallet" className="kt-btn inline-flex items-center gap-2 rounded-full bg-(--ink) px-7 py-4 text-lg font-extrabold text-(--paper)">
                 <Fingerprint className="h-5 w-5" strokeWidth={2.5} />
                 Create passkey
-              </a>
+              </AppLink>
             </Magnetic>
             <a href="#product" className="kt-btn group inline-flex items-center gap-2 rounded-full bg-(--paper) px-6 py-4 text-lg font-extrabold">
               Watch a release

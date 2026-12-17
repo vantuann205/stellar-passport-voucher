@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { motion } from "motion/react";
 import { Check } from "lucide-react";
+import { AppLink } from "@/components/AppLink";
 import { PLANS } from "./data";
 import { Magnetic, Reveal, RollingNumber, StickerIn } from "./ui";
 
@@ -79,12 +80,12 @@ export function Pricing() {
                     ))}
                   </ul>
                   <Magnetic className="mt-8 w-full">
-                    <a
+                    <AppLink
                       href="/campaigns/new"
                       className={`kt-btn block w-full rounded-full px-6 py-3.5 text-center text-lg font-extrabold ${hot ? "bg-(--ink) text-(--paper)" : "bg-(--paper)"}`}
                     >
                       {plan.cta}
-                    </a>
+                    </AppLink>
                   </Magnetic>
                 </motion.div>
               </StickerIn>

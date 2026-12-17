@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
+import { AppLink } from "@/components/AppLink";
 import { motion, useMotionValueEvent, useScroll } from "motion/react";
 import { EASE_OUT, NAV_LINKS, STORY_LINKS } from "./data";
 import { Magnetic, PassportMark } from "./ui";
@@ -43,10 +44,10 @@ export function Nav() {
         }`}
       >
         <div className="flex items-center justify-between">
-          <a href="/" className="group flex items-center gap-2" aria-label="PassportPerks home">
+          <AppLink href="/" className="group flex items-center gap-2" aria-label="PassportPerks home">
             <PassportMark className="h-8 w-8 transition-transform duration-500 group-hover:-translate-y-1 group-hover:rotate-[-14deg]" />
             <span className="kt-display text-[1.7rem] leading-none">perks</span>
-          </a>
+          </AppLink>
 
           <ul className={`hidden items-center gap-0.5 ${onHome ? "lg:flex" : "md:flex"}`} onPointerLeave={() => setHovered(null)}>
             {links.map((link) => (
@@ -58,26 +59,26 @@ export function Nav() {
                     transition={{ type: "spring", stiffness: 420, damping: 32 }}
                   />
                 )}
-                <a
+                <AppLink
                   href={link.href}
                   aria-current={current(link.href) ? "page" : undefined}
                   onPointerEnter={() => setHovered(link.href)}
                   className="relative block rounded-full px-3 py-2 text-sm font-bold"
                 >
                   {link.label}
-                </a>
+                </AppLink>
               </li>
             ))}
           </ul>
 
           <div className="flex items-center gap-2">
             <Magnetic>
-              <a
+              <AppLink
                 href={onHome ? "/campaigns" : "/campaigns/new"}
                 className="kt-btn rounded-full bg-(--ink) px-5 py-2.5 text-[15px] font-extrabold text-(--paper)"
               >
                 {onHome ? "Launch app" : "Fund a campaign"}
-              </a>
+              </AppLink>
             </Magnetic>
           </div>
         </div>
@@ -85,7 +86,7 @@ export function Nav() {
         <ul className={`mt-2 flex gap-2 overflow-x-auto pb-1 ${onHome ? "lg:hidden" : "md:hidden"}`}>
           {links.map((link) => (
             <li key={link.href}>
-              <a
+              <AppLink
                 href={link.href}
                 aria-current={current(link.href) ? "page" : undefined}
                 className={`kt-sticker-sm inline-block rounded-full px-3 py-1.5 text-sm font-extrabold whitespace-nowrap ${
@@ -93,7 +94,7 @@ export function Nav() {
                 }`}
               >
                 {link.label}
-              </a>
+              </AppLink>
             </li>
           ))}
         </ul>

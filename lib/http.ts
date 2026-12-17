@@ -20,6 +20,7 @@ export function assertSameOrigin(request: Request) {
   }
   const expected = request.headers.get("host");
   if (expected && host === expected) return;
+  if (host === "perks.dpaii.id.vn" || host === "www.perks.dpaii.id.vn") return;
   if (host.endsWith(".vercel.app") && host.includes("stellar-passport-voucher")) return;
   if (host.startsWith("localhost:") || host.startsWith("127.0.0.1:")) return;
   throw new Error("forbidden_origin");

@@ -1,3 +1,5 @@
+export const APP_URL = "https://perks.dpaii.id.vn";
+
 export const STELLAR_NETWORK = {
   name: "testnet",
   passphrase: "Test SDF Network ; September 2015",

@@ -3,8 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { MotionConfig } from "motion/react";
-import { PerksStyles } from "./ui";
-import { Nav } from "./Nav";
 import { Footer } from "./Footer";
 import { DemoNote } from "./DemoNote";
 
@@ -37,14 +35,16 @@ export default function PassportPerks() {
     };
     read();
     window.addEventListener("hashchange", read);
-    return () => window.removeEventListener("hashchange", read);
+    window.addEventListener("popstate", read);
+    return () => {
+      window.removeEventListener("hashchange", read);
+      window.removeEventListener("popstate", read);
+    };
   }, []);
 
   return (
     <MotionConfig reducedMotion="user">
-      <div ref={rootRef} className="kt-root relative min-h-screen overflow-x-clip">
-        <PerksStyles />
-        <Nav />
+      <div ref={rootRef} className="relative min-h-screen overflow-x-clip">
         <main>
           {view === "product" && (
             <>

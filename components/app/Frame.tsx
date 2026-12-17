@@ -1,17 +1,9 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { Nav } from "@/components/perks/Nav";
-import { PerksStyles } from "@/components/perks/ui";
 
 export function Frame({ children }: { children: ReactNode }) {
-  return (
-    <div className="kt-root min-h-screen bg-(--paper)">
-      <PerksStyles />
-      <Nav />
-      <main className="mx-auto max-w-6xl px-5 pt-32 pb-16 sm:pt-36">{children}</main>
-    </div>
-  );
+  return <main className="mx-auto max-w-6xl px-5 pt-32 pb-16 sm:pt-36">{children}</main>;
 }
 
 export function PageTitle({ kicker, title, body }: { kicker: string; title: string; body: string }) {

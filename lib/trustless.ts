@@ -1,5 +1,5 @@
 import { Keypair, TransactionBuilder } from "@stellar/stellar-sdk";
-import { STELLAR_NETWORK } from "./network";
+import { APP_URL, STELLAR_NETWORK } from "./network";
 import { USDC_ISSUER } from "./usdc";
 import { platformKey } from "./platform";
 
@@ -129,7 +129,7 @@ export async function releaseEscrow(contractId: string) {
     contractId,
     milestoneIndex: "0",
     newStatus: "Completed",
-    newEvidence: "https://stellar-passport-voucher.vercel.app/redeem",
+    newEvidence: `${APP_URL}/redeem`,
     serviceProvider: signer,
   });
   await operate("/escrow/single-release/approve-milestone", {

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { escrowTotals } from "@/lib/rules";
 import { loadState, subscribe, type DemoState } from "@/lib/store";
+import { AppLink } from "@/components/AppLink";
 import { Frame, PageTitle } from "./Frame";
 
 export function CampaignBoard() {
@@ -24,9 +25,9 @@ export function CampaignBoard() {
           title="Drops with money already locked."
           body="Each card is a Trustless Work escrow contract funded with testnet USDC. Claim opens a voucher. Redeem releases one milestone."
         />
-        <a href="/campaigns/new" className="kt-btn rounded-full bg-(--ink) px-6 py-3 font-extrabold text-(--paper)">
+        <AppLink href="/campaigns/new" className="kt-btn rounded-full bg-(--ink) px-6 py-3 font-extrabold text-(--paper)">
           Fund a campaign
-        </a>
+        </AppLink>
       </div>
 
       {!state ? (
@@ -82,9 +83,9 @@ export function CampaignBoard() {
                   Gate: {campaign.minScore}+ on-chain score
                   {campaign.xlmUsd ? ` · Reflector ${campaign.xlmUsd.toFixed(4)} USD/XLM` : ""}
                 </p>
-                <a href={`/campaigns/${campaign.id}`} className="kt-btn mt-5 rounded-full bg-(--tang) px-5 py-3 text-center font-extrabold">
+                <AppLink href={`/campaigns/${campaign.id}`} className="kt-btn mt-5 rounded-full bg-(--tang) px-5 py-3 text-center font-extrabold">
                   Check eligibility
-                </a>
+                </AppLink>
               </li>
             );
           })}

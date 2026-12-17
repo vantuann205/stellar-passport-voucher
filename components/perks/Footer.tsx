@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { animate, motion, useInView, useMotionValue, useReducedMotion, useTransform } from "motion/react";
 import { ArrowRight } from "lucide-react";
+import { AppLink } from "@/components/AppLink";
 import { EASE_OUT } from "./data";
 import { FlyingVoucher, Magnetic, PassportMark } from "./ui";
 
@@ -92,10 +93,10 @@ export function Footer() {
             </p>
             <div className="mt-8">
               <Magnetic>
-                <a href="/campaigns/new" className="kt-btn group inline-flex items-center gap-2 rounded-full bg-(--tang) px-7 py-4 text-lg font-extrabold text-[#141217] [--ink:#FFF5EA]">
+                <AppLink href="/campaigns/new" className="kt-btn group inline-flex items-center gap-2 rounded-full bg-(--tang) px-7 py-4 text-lg font-extrabold text-[#141217] [--ink:#FFF5EA]">
                   Fund a campaign
                   <ArrowRight className="h-5 w-5 transition-transform duration-300 group-hover:translate-x-1" strokeWidth={2.75} />
-                </a>
+                </AppLink>
               </Magnetic>
             </div>
           </div>
@@ -106,9 +107,9 @@ export function Footer() {
                 <ul className="mt-4 flex flex-col gap-2.5">
                   {col.items.map((item) => (
                     <li key={item.label}>
-                      <a href={item.href} className="inline-block font-semibold transition-[transform,color] duration-300 hover:translate-x-1 hover:text-(--mint)">
+                      <AppLink href={item.href} className="inline-block font-semibold transition-[transform,color] duration-300 hover:translate-x-1 hover:text-(--mint)">
                         {item.label}
-                      </a>
+                      </AppLink>
                     </li>
                   ))}
                 </ul>

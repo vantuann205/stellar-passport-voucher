@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { unlockSmartWallet } from "@/lib/passkey";
 import { signWalletAction } from "@/lib/stellar-wallet";
 import { loadState, redeemVoucher, subscribe, type DemoState } from "@/lib/store";
+import { AppLink } from "@/components/AppLink";
 import { Frame, PageTitle } from "./Frame";
 
 export function RedeemPanel() {
@@ -62,16 +63,16 @@ export function RedeemPanel() {
       ) : !state.wallet ? (
         <div className="kt-sticker mt-8 max-w-xl rounded-[28px] bg-(--butter) p-6">
           <p className="text-lg font-bold">Connect Windows Hello or a Stellar wallet before redeeming.</p>
-          <a href="/wallet" className="kt-btn mt-4 inline-block rounded-full bg-(--ink) px-5 py-3 font-extrabold text-(--paper)">
+          <AppLink href="/wallet" className="kt-btn mt-4 inline-block rounded-full bg-(--ink) px-5 py-3 font-extrabold text-(--paper)">
             Open wallet
-          </a>
+          </AppLink>
         </div>
       ) : vouchers.length === 0 ? (
         <div className="kt-sticker mt-8 max-w-xl rounded-[28px] bg-white p-6">
           <p className="text-lg font-bold">This wallet has no vouchers yet.</p>
-          <a href="/campaigns" className="kt-btn mt-4 inline-block rounded-full bg-(--tang) px-5 py-3 font-extrabold">
+          <AppLink href="/campaigns" className="kt-btn mt-4 inline-block rounded-full bg-(--tang) px-5 py-3 font-extrabold">
             Find a drop
-          </a>
+          </AppLink>
         </div>
       ) : (
         <ul className="mt-8 grid gap-4">

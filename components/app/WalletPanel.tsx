@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { createSmartWallet, unlockSmartWallet } from "@/lib/passkey";
 import { connectExternalWallet, connectWallet, disconnectWallet, dripFaucet, loadState, subscribe, type DemoState } from "@/lib/store";
 import { connectStellarWallet, connectStellarWalletPicker, disconnectStellarWallet, listStellarWallets, type StellarWalletChoice } from "@/lib/stellar-wallet";
+import { AppLink } from "@/components/AppLink";
 import { Frame, PageTitle } from "./Frame";
 
 export function WalletPanel() {
@@ -216,9 +217,9 @@ export function WalletPanel() {
                 {pending ? "Confirming…" : "Confirm passkey"}
               </button>
             )}
-            <a href="/campaigns" className="kt-btn rounded-full bg-(--paper) px-5 py-3 font-extrabold">
+            <AppLink href="/campaigns" className="kt-btn rounded-full bg-(--paper) px-5 py-3 font-extrabold">
               Browse drops
-            </a>
+            </AppLink>
             <button
               type="button"
               onClick={() => {

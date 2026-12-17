@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { unlockSmartWallet } from "@/lib/passkey";
 import { signWalletAction } from "@/lib/stellar-wallet";
 import { claimVoucher, loadState, subscribe, type DemoState } from "@/lib/store";
+import { AppLink } from "@/components/AppLink";
 import { Frame, PageTitle } from "./Frame";
 
 export function ClaimPanel({ campaignId }: { campaignId: string }) {
@@ -63,9 +64,9 @@ export function ClaimPanel({ campaignId }: { campaignId: string }) {
         <div className="kt-sticker max-w-xl rounded-[28px] bg-(--pink) p-6">
           <h1 className="kt-display text-4xl">Campaign not found</h1>
           <p className="mt-3 font-medium">That drop is not in the ledger. Open the campaign list or fund a new one.</p>
-          <a href="/campaigns" className="kt-btn mt-5 inline-block rounded-full bg-(--ink) px-5 py-3 font-extrabold text-(--paper)">
+          <AppLink href="/campaigns" className="kt-btn mt-5 inline-block rounded-full bg-(--ink) px-5 py-3 font-extrabold text-(--paper)">
             Back to campaigns
-          </a>
+          </AppLink>
         </div>
       ) : (
         <>
@@ -104,13 +105,13 @@ export function ClaimPanel({ campaignId }: { campaignId: string }) {
               {message && <p className="mt-4 rounded-2xl bg-(--mint) px-4 py-3 font-bold">{message}</p>}
               <div className="mt-5 flex flex-wrap gap-3">
                 {!state.wallet || (state.wallet.mode !== "stellar" && !(state.wallet.mode === "passkey" && state.wallet.creationTx)) ? (
-                  <a href="/wallet" className="kt-btn rounded-full bg-(--ink) px-5 py-3 font-extrabold text-(--paper)">
+                  <AppLink href="/wallet" className="kt-btn rounded-full bg-(--ink) px-5 py-3 font-extrabold text-(--paper)">
                     Connect a wallet
-                  </a>
+                  </AppLink>
                 ) : held ? (
-                  <a href="/redeem" className="kt-btn rounded-full bg-(--tang) px-5 py-3 font-extrabold">
+                  <AppLink href="/redeem" className="kt-btn rounded-full bg-(--tang) px-5 py-3 font-extrabold">
                     {held.status === "redeemed" ? "Already used" : "Redeem this voucher"}
-                  </a>
+                  </AppLink>
                 ) : (
                   <button type="button" onClick={onClaim} disabled={pending || !eligible} className="kt-btn rounded-full bg-(--tang) px-5 py-3 font-extrabold disabled:opacity-60">
                     {pending ? "Waiting for the wallet…" : "Claim voucher"}

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { motion } from "motion/react";
+import { AppLink } from "@/components/AppLink";
 import { EASE_OUT } from "./data";
 
 const DISMISS_KEY = "passport-perks-note-dismissed";
@@ -37,12 +38,12 @@ export function DemoNote() {
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.5, delay: 1.4, ease: EASE_OUT }}
       >
-        <a href="/campaigns" className="group flex items-center gap-2 rounded-full py-1.5 pr-1">
+        <AppLink href="/campaigns" className="group flex items-center gap-2 rounded-full py-1.5 pr-1">
           <span>Testnet faucet is on /wallet. Escrow is Trustless Work.</span>
           <span aria-hidden="true" className="transition-transform duration-300 group-hover:translate-x-0.5">
             &rarr;
           </span>
-        </a>
+        </AppLink>
         <button
           type="button"
           aria-label="Dismiss demo note"
