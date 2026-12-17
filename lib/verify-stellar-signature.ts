@@ -10,10 +10,26 @@ export function walletActionMessage(action: "claim" | "redeem", subject: string,
   return `PassportPerks testnet\n${action}\n${subject}\n${address}`;
 }
 
+function snapChallengeBytes(message: string) {
+  return Buffer.concat([Buffer.from("__challenge__", "utf8"), Buffer.from(message, "utf8")]);
+}
+
 export function verifyStellarSignature(address: string, message: string, signature: string) {
   try {
     const key = Keypair.fromPublicKey(address);
-    return key.verify(Buffer.from(message, "utf8"), signatureBytes(signature));
+    const sig = signatureBytes(signature);
+    const payloads = [
+      Buffer.from(message, "utf8"),
+      snapChallengeBytes(message),
+      Buffer.from(`Stellar Signed Message:\n${message}`, "utf8"),
+    ];
+    return payloads.some((payload) => {
+      try {
+        return key.verify(payload, sig);
+      } catch {
+        return false;
+      }
+    });
   } catch {
     return false;
   }

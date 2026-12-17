@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { Keypair } from "@stellar/stellar-sdk";
 import { upsertWallet } from "@/lib/ledger";
 import { STELLAR_NETWORK } from "@/lib/network";
+import { fundWithFriendbot } from "@/lib/usdc";
 import { apiFail, guardMutate } from "@/lib/http";
 
 export async function POST(request: Request) {
@@ -24,6 +25,7 @@ export async function POST(request: Request) {
       contractId: address,
       network: STELLAR_NETWORK.name,
     });
+    await fundWithFriendbot(address).catch(() => undefined);
     return NextResponse.json(wallet);
   } catch (error) {
     return apiFail(error);

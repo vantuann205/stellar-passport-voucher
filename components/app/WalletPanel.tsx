@@ -148,7 +148,7 @@ export function WalletPanel() {
     if (!state?.wallet) return;
     try {
       await navigator.clipboard.writeText(state.wallet.contractId);
-      setNote("Contract id copied.");
+      setNote(state.wallet.mode === "stellar" ? "Account copied." : "Contract id copied.");
       setError("");
     } catch {
       setError("Copy was blocked. Select the contract id instead.");
@@ -245,8 +245,8 @@ export function WalletPanel() {
             <button type="button" onClick={onFaucet} disabled={pending} className="kt-btn rounded-full bg-(--tang) px-5 py-3 font-extrabold disabled:opacity-70">
               {pending ? "Waiting for the wallet…" : "Get 10 testnet USDC"}
             </button>
-            <button type="button" onClick={onCopy} className="kt-btn rounded-full bg-(--paper) px-5 py-3 font-extrabold">
-              Copy contract
+              <button type="button" onClick={onCopy} className="kt-btn rounded-full bg-(--paper) px-5 py-3 font-extrabold">
+              {stellarReady ? "Copy account" : "Copy contract"}
             </button>
             {passkeyReady && (
               <button type="button" onClick={onConfirm} disabled={pending} className="kt-btn rounded-full bg-(--tang) px-5 py-3 font-extrabold disabled:opacity-70">

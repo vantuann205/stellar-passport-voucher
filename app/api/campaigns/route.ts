@@ -15,7 +15,7 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
-    guardMutate(request, "campaigns", 4, 60 * 60 * 1000);
+    guardMutate(request, "campaigns", 12, 60 * 60 * 1000);
     const body = (await request.json()) as {
       project?: string;
       name?: string;

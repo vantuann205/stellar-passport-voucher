@@ -254,22 +254,29 @@ export async function getSession(contractId: string | null, live = false): Promi
     WHERE wallet_id = (SELECT id FROM wallets WHERE contract_id = ${contractId})
     ORDER BY claimed_at DESC
   `;
-  const chain = live
-    ? await walletChain(contractId)
-    : {
-        usdc: 0,
-        passport: contractId.startsWith("C")
-          ? passkeyPassport(contractId)
-          : {
-              handle: `${contractId.slice(0, 4)}…${contractId.slice(-4)}`,
-              score: 25,
-              githubVerified: false,
-              badges: [] as string[],
-              payments: 0,
-              ageDays: 0,
-              hasTrustline: false,
-            },
-      };
+  const scored = await db`
+    SELECT score, payments, age_days, has_trustline
+    FROM passport_scores
+    WHERE wallet_id = (SELECT id FROM wallets WHERE contract_id = ${contractId})
+    LIMIT 1
+  `;
+  const snap = scored[0] as
+    | { score: number; payments: number; age_days: number; has_trustline: boolean }
+    | undefined;
+  const storedPassport: LedgerPassport | null = contractId.startsWith("C")
+    ? passkeyPassport(contractId)
+    : contractId.startsWith("G")
+      ? {
+          handle: `${contractId.slice(0, 4)}…${contractId.slice(-4)}`,
+          score: snap ? num(snap.score) : 25,
+          githubVerified: false,
+          badges: [],
+          payments: snap ? num(snap.payments) : 0,
+          ageDays: snap ? num(snap.age_days) : 0,
+          hasTrustline: Boolean(snap?.has_trustline),
+        }
+      : null;
+  const chain = live ? await walletChain(contractId) : { usdc: 0, passport: storedPassport };
   return {
     wallet: mapWallet(row, chain.usdc),
     passport: chain.passport,

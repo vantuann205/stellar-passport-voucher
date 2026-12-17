@@ -77,14 +77,18 @@ export function ClaimPanel({ campaignId }: { campaignId: string }) {
             <section className="kt-sticker rounded-[28px] bg-white p-6">
               <h2 className="text-xl font-black">On-chain score</h2>
               {passport ? (
-                <dl className="mt-4 grid gap-2 text-sm font-bold sm:grid-cols-3">
+                <dl className="mt-4 grid gap-2 text-sm font-bold sm:grid-cols-2 lg:grid-cols-4">
                   <div className="rounded-2xl bg-(--lilac-soft) px-3 py-2">
                     <dt className="opacity-60">Account</dt>
                     <dd>{passport.handle}</dd>
                   </div>
                   <div className="rounded-2xl bg-(--mint-soft) px-3 py-2">
                     <dt className="opacity-60">Score</dt>
-                    <dd>{passport.score}/{campaign.minScore}</dd>
+                    <dd>{passport.score} / 100</dd>
+                  </div>
+                  <div className="rounded-2xl bg-(--paper) px-3 py-2">
+                    <dt className="opacity-60">Gate</dt>
+                    <dd>{campaign.minScore}+</dd>
                   </div>
                   <div className="rounded-2xl bg-(--butter) px-3 py-2">
                     <dt className="opacity-60">Payments</dt>

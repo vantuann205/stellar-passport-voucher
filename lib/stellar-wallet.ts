@@ -155,6 +155,9 @@ function walletError(error: unknown, name = "That wallet") {
   if (/unknown network passphrase/i.test(text)) {
     return new Error("MetaMask's built-in Stellar chain is mainnet-only. Unlock MetaMask, stay on an Ethereum network, and allow the Stellar Snap for testnet.");
   }
+  if (/copyable|expected a string/i.test(text)) {
+    return new Error("MetaMask Stellar Snap could not show the signing prompt. Unlock MetaMask, then claim again.");
+  }
   if (/not (installed|connected)|is not connected/i.test(text)) {
     return new Error(`${name} is not installed or not unlocked. Install the extension, unlock it, allow this site, then tap connect again.`);
   }
@@ -218,14 +221,18 @@ export async function signWalletAction(action: "claim" | "redeem", subject: stri
   const message = `PassportPerks testnet\n${action}\n${subject}\n${address}`;
   try {
     if (isMetaMaskWallet()) {
-      const signed = await invokeStellarSnap("signStr", { message, testnet: true });
+      // Stellar Snap signStr reads params.challenge (Copyable value). `message` alone renders undefined.
+      const signed = await invokeStellarSnap("signStr", { challenge: message, message, testnet: true });
+      if (signed === "not signed" || signed === false) throw new Error("Signing was cancelled in MetaMask.");
       const text =
         typeof signed === "string"
           ? signed
           : signed && typeof signed === "object" && "signedMessage" in signed
             ? String((signed as { signedMessage: unknown }).signedMessage)
-            : "";
-      if (!text) throw new Error("MetaMask did not sign that action.");
+            : signed && typeof signed === "object" && "proof" in signed
+              ? String((signed as { proof: unknown }).proof)
+              : "";
+      if (!text || text === "undefined") throw new Error("MetaMask did not sign that action.");
       return text;
     }
     const signed = await StellarWalletsKit.signMessage(message, {
