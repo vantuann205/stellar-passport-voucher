@@ -1,11 +1,12 @@
 import { NextResponse } from "next/server";
-import { createCampaignRecord, ledgerError, listCampaigns } from "@/lib/ledger";
+import { createCampaignRecord, listCampaigns } from "@/lib/ledger";
+import { apiFail, guardMutate, jsonCached } from "@/lib/http";
 
 export const maxDuration = 60;
 
 export async function GET() {
   try {
-    return NextResponse.json(await listCampaigns());
+    return jsonCached(await listCampaigns(), 5);
   } catch (error) {
     const message = error instanceof Error ? error.message : "The ledger did not respond.";
     return NextResponse.json({ error: message }, { status: 500 });
@@ -14,6 +15,7 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
+    guardMutate(request, "campaigns", 4, 60 * 60 * 1000);
     const body = (await request.json()) as {
       project?: string;
       name?: string;
@@ -52,6 +54,6 @@ export async function POST(request: Request) {
     return NextResponse.json(campaign, { status: 201 });
   } catch (error) {
     console.error(error);
-    return NextResponse.json({ error: ledgerError(error) }, { status: 400 });
+    return apiFail(error);
   }
 }

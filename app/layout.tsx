@@ -1,5 +1,20 @@
 import type { Metadata, Viewport } from "next";
+import { Bagel_Fat_One, Gabarito } from "next/font/google";
 import "./globals.css";
+
+const gabarito = Gabarito({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700", "800", "900"],
+  display: "swap",
+  variable: "--font-body",
+});
+
+const bagel = Bagel_Fat_One({
+  subsets: ["latin"],
+  weight: "400",
+  display: "swap",
+  variable: "--font-display",
+});
 
 const title = "PassportPerks — Stellar Passport vouchers";
 const description =
@@ -29,8 +44,8 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en">
-      <body>{children}</body>
+    <html lang="en" className={`${gabarito.variable} ${bagel.variable}`}>
+      <body className={gabarito.className}>{children}</body>
     </html>
   );
 }

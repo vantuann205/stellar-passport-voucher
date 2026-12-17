@@ -1,18 +1,22 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import { MotionConfig } from "motion/react";
 import { PerksStyles } from "./ui";
 import { Nav } from "./Nav";
-import { EscrowDemo } from "./EscrowDemo";
-import { Sponsors } from "./Sponsors";
-import { EscrowPot } from "./EscrowPot";
-import { PhoneTour } from "./PhoneTour";
-import { Pricing } from "./Pricing";
-import { Notes } from "./Notes";
 import { Footer } from "./Footer";
-import { StringTrail } from "./StringTrail";
 import { DemoNote } from "./DemoNote";
+
+const EscrowDemo = dynamic(() => import("./EscrowDemo").then((mod) => mod.EscrowDemo), {
+  loading: () => <p className="px-5 py-16 font-bold">Loading the drop…</p>,
+});
+const Sponsors = dynamic(() => import("./Sponsors").then((mod) => mod.Sponsors));
+const EscrowPot = dynamic(() => import("./EscrowPot").then((mod) => mod.EscrowPot));
+const PhoneTour = dynamic(() => import("./PhoneTour").then((mod) => mod.PhoneTour));
+const Pricing = dynamic(() => import("./Pricing").then((mod) => mod.Pricing));
+const Notes = dynamic(() => import("./Notes").then((mod) => mod.Notes));
+const StringTrail = dynamic(() => import("./StringTrail").then((mod) => mod.StringTrail), { ssr: false });
 
 type HomeView = "product" | "sponsors" | "escrow" | "flow" | "plans" | "notes";
 

@@ -7,15 +7,14 @@ import { EASE_OUT } from "./data";
 export function PerksStyles() {
   return (
     <style>{`
-@import url('https://fonts.googleapis.com/css2?family=Bagel+Fat+One&family=Gabarito:wght@400;500;600;700;800;900&display=swap');
 .kt-root {
   --paper: #FFF5EA; --ink: #141217; --tang: #FF6A13; --tang-deep: #E2520A;
   --lilac: #C6B0FF; --lilac-soft: #ECE3FF; --mint: #93EDC3; --mint-soft: #DDFAEB;
   --butter: #FFE15A; --pink: #FF9CC5;
-  font-family: 'Gabarito', ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--font-body), ui-sans-serif, system-ui, sans-serif;
   background: var(--paper); color: var(--ink); -webkit-font-smoothing: antialiased;
 }
-.kt-display { font-family: 'Bagel Fat One', 'Gabarito', sans-serif; font-weight: 400; letter-spacing: -0.01em; }
+.kt-display { font-family: var(--font-display), var(--font-body), sans-serif; font-weight: 400; letter-spacing: -0.01em; }
 .kt-root ::selection { background: var(--ink); color: var(--butter); }
 .kt-root :focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; border-radius: 14px; }
 .kt-sticker { border: 2.5px solid var(--ink); box-shadow: 4px 5px 0 var(--ink); }

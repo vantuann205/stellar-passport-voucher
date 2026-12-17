@@ -4,6 +4,7 @@ import { USDC_CODE, USDC_ISSUER, accountActivity, fundWithFriendbot, payUsdc, re
 import { fundPlatformUsdc, platformKey } from "@/lib/platform";
 import { reflectorQuotes } from "@/lib/reflector";
 import { deployAndFundEscrow, escrowBalance, releaseEscrow } from "@/lib/trustless";
+import { memo, memoClear } from "@/lib/memo";
 
 export interface LedgerCampaign {
   id: string;
@@ -91,7 +92,7 @@ export function ledgerError(error: unknown) {
     text.startsWith("Reflector") ||
     text.startsWith("PLATFORM_SECRET")
   ) {
-    return text;
+    return text.replace(/S[A-Z0-9]{55}/g, "[redacted]").replace(/PLATFORM_SECRET/g, "platform signer");
   }
   return "The ledger rejected that change.";
 }
@@ -168,25 +169,29 @@ const CAMPAIGN_SQL = `
 `;
 
 async function lockedBalance(accountId: string, fallback: number) {
-  try {
-    if (accountId.startsWith("C")) return await escrowBalance(accountId);
-    return num(await readUsdcBalance(accountId));
-  } catch {
-    return fallback;
-  }
+  return memo(`locked:${accountId}`, 15_000, async () => {
+    try {
+      if (accountId.startsWith("C")) return await escrowBalance(accountId);
+      return num(await readUsdcBalance(accountId));
+    } catch {
+      return fallback;
+    }
+  });
 }
 
 export async function listCampaigns() {
-  const quotes = await reflectorQuotes().catch(() => null);
-  const rows = await sql().query(`${CAMPAIGN_SQL} ORDER BY c.created_at DESC`);
-  const campaigns: LedgerCampaign[] = [];
-  for (const row of rows as Record<string, unknown>[]) {
-    const remaining = num(row.voucher_value) * Math.max(0, num(row.supply) - num(row.redeemed));
-    const onEscrow = await lockedBalance(String(row.escrow_id), remaining);
-    const locked = onEscrow > 0.0000001 ? onEscrow : remaining;
-    campaigns.push(mapCampaign({ ...row, xlm_usd: quotes?.xlm.usd }, locked));
-  }
-  return campaigns;
+  const [quotes, rows] = await Promise.all([
+    reflectorQuotes().catch(() => null),
+    sql().query(`${CAMPAIGN_SQL} ORDER BY c.created_at DESC`),
+  ]);
+  return Promise.all(
+    (rows as Record<string, unknown>[]).map(async (row) => {
+      const remaining = num(row.voucher_value) * Math.max(0, num(row.supply) - num(row.redeemed));
+      const onEscrow = await lockedBalance(String(row.escrow_id), remaining);
+      const locked = onEscrow > 0.0000001 ? onEscrow : remaining;
+      return mapCampaign({ ...row, xlm_usd: quotes?.xlm.usd }, locked);
+    }),
+  );
 }
 
 function passkeyPassport(address: string): LedgerPassport {
@@ -221,27 +226,35 @@ async function passportFor(address: string): Promise<LedgerPassport | null> {
 }
 
 export async function getSession(contractId: string | null): Promise<LedgerSession> {
-  const campaigns = await listCampaigns();
-  if (!contractId) return { wallet: null, passport: null, campaigns, vouchers: [] };
-
   const db = sql();
-  const wallets = await db`SELECT label, mode, contract_id, credential_id, creation_tx, network FROM wallets WHERE contract_id = ${contractId} LIMIT 1`;
+  if (!contractId) {
+    return { wallet: null, passport: null, campaigns: await listCampaigns(), vouchers: [] };
+  }
+
+  const [campaigns, wallets] = await Promise.all([
+    listCampaigns(),
+    db`SELECT label, mode, contract_id, credential_id, creation_tx, network FROM wallets WHERE contract_id = ${contractId} LIMIT 1`,
+  ]);
   const row = wallets[0] as Record<string, unknown> | undefined;
   if (!row) return { wallet: null, passport: null, campaigns, vouchers: [] };
 
-  const usdc = contractId.startsWith("C")
-    ? num(await readSacBalance(contractId).catch(() => "0"))
-    : num(await readUsdcBalance(contractId).catch(() => "0"));
-  const wallet = mapWallet(row, usdc);
-  const vouchers = await db`
-    SELECT id, campaign_id, status, claimed_at, redeemed_at, release_tx
-    FROM vouchers
-    WHERE wallet_id = (SELECT id FROM wallets WHERE contract_id = ${contractId})
-    ORDER BY claimed_at DESC
-  `;
+  const [usdc, vouchers, passport] = await Promise.all([
+    memo(`usdc:${contractId}`, 12_000, async () =>
+      contractId.startsWith("C")
+        ? num(await readSacBalance(contractId).catch(() => "0"))
+        : num(await readUsdcBalance(contractId).catch(() => "0")),
+    ),
+    db`
+      SELECT id, campaign_id, status, claimed_at, redeemed_at, release_tx
+      FROM vouchers
+      WHERE wallet_id = (SELECT id FROM wallets WHERE contract_id = ${contractId})
+      ORDER BY claimed_at DESC
+    `,
+    passportFor(contractId),
+  ]);
   return {
-    wallet,
-    passport: await passportFor(contractId),
+    wallet: mapWallet(row, usdc),
+    passport,
     campaigns,
     vouchers: (vouchers as Record<string, unknown>[]).map(mapVoucher),
   };
@@ -266,10 +279,7 @@ export async function upsertWallet(input: {
         network = COALESCE(EXCLUDED.network, wallets.network)
     RETURNING label, mode, contract_id, credential_id, creation_tx, network
   `;
-  const usdc = input.contractId.startsWith("C")
-    ? num(await readSacBalance(input.contractId).catch(() => "0"))
-    : num(await readUsdcBalance(input.contractId).catch(() => "0"));
-  return mapWallet(rows[0] as Record<string, unknown>, usdc);
+  return mapWallet(rows[0] as Record<string, unknown>, 0);
 }
 
 export async function assertWallet(
@@ -358,6 +368,7 @@ export async function createCampaignRecord(input: {
   const campaigns = await listCampaigns();
   const campaign = campaigns.find((item) => item.id === id);
   if (!campaign) throw new Error("campaign_missing");
+  memoClear("locked:");
   return campaign;
 }
 
@@ -452,6 +463,8 @@ export async function redeemRecord(contractId: string, voucherId: string) {
     await db`UPDATE vouchers SET status = 'claimed' WHERE id = ${row.id} AND status = 'releasing'`;
     throw error;
   }
+  memoClear("locked:");
+  memoClear(`usdc:${contractId}`);
   return { amount: num(amount), txHash };
 }
 
@@ -475,6 +488,7 @@ export async function dripFaucet(contractId: string) {
     await fundPlatformUsdc(FAUCET_USDC + 1);
     try {
       const txHash = await payUsdc(platformKey(), contractId, drip);
+      memoClear(`usdc:${contractId}`);
       return { xlm: true, usdc: FAUCET_USDC, txHash, note: `${FAUCET_USDC} testnet USDC paid on-chain into this account.` };
     } catch (error) {
       const reason = error instanceof Error ? error.message : "USDC payment failed.";
@@ -493,6 +507,7 @@ export async function dripFaucet(contractId: string) {
   }
   await fundPlatformUsdc(FAUCET_USDC + 1);
   const txHash = await payUsdc(platformKey(), contractId, drip);
+  memoClear(`usdc:${contractId}`);
   return { xlm: false, usdc: FAUCET_USDC, txHash, note: `${FAUCET_USDC} testnet USDC paid on-chain into this Passkey wallet.` };
 }
 

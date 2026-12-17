@@ -1,10 +1,12 @@
 import { NextResponse } from "next/server";
 import { Keypair } from "@stellar/stellar-sdk";
-import { ledgerError, upsertWallet } from "@/lib/ledger";
+import { upsertWallet } from "@/lib/ledger";
 import { STELLAR_NETWORK } from "@/lib/network";
+import { apiFail, guardMutate } from "@/lib/http";
 
 export async function POST(request: Request) {
   try {
+    guardMutate(request, "wallets-stellar", 20, 60 * 60 * 1000);
     const body = (await request.json()) as { label?: string; address?: string };
     const label = body.label?.trim() ?? "";
     const address = body.address?.trim() ?? "";
@@ -24,6 +26,6 @@ export async function POST(request: Request) {
     });
     return NextResponse.json(wallet);
   } catch (error) {
-    return NextResponse.json({ error: ledgerError(error) }, { status: 400 });
+    return apiFail(error);
   }
 }

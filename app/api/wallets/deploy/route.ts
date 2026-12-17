@@ -1,8 +1,10 @@
 import { NextResponse } from "next/server";
 import { passkeyServer } from "@/lib/passkey-server";
+import { apiFail, guardMutate } from "@/lib/http";
 
 export async function POST(request: Request) {
   try {
+    guardMutate(request, "deploy", 12, 60 * 60 * 1000);
     const body = (await request.json()) as { signedTx?: string };
     const signedTx = body.signedTx?.trim() ?? "";
     if (signedTx.length < 100 || signedTx.length > 20000) {
@@ -15,7 +17,6 @@ export async function POST(request: Request) {
     }
     return NextResponse.json({ hash: result.hash.toLowerCase() });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "The smart wallet was not deployed.";
-    return NextResponse.json({ error: message }, { status: 500 });
+    return apiFail(error);
   }
 }

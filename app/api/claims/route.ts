@@ -1,8 +1,10 @@
 import { NextResponse } from "next/server";
-import { assertWallet, claimRecord, ledgerError } from "@/lib/ledger";
+import { assertWallet, claimRecord } from "@/lib/ledger";
+import { failParts, guardMutate } from "@/lib/http";
 
 export async function POST(request: Request) {
   try {
+    guardMutate(request, "claims", 30, 60 * 60 * 1000);
     const body = (await request.json()) as {
       contractId?: string;
       campaignId?: string;
@@ -18,6 +20,7 @@ export async function POST(request: Request) {
     const voucher = await claimRecord(contractId, campaignId);
     return NextResponse.json({ ok: true, voucher });
   } catch (error) {
-    return NextResponse.json({ ok: false, error: ledgerError(error) }, { status: 400 });
+    const parts = failParts(error);
+    return NextResponse.json({ ok: false, error: parts.error }, { status: parts.status });
   }
 }

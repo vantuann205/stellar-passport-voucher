@@ -52,15 +52,30 @@ async function readJson<T>(response: Response): Promise<T> {
   return body;
 }
 
+let inflight: Promise<DemoState> | null = null;
+let snapshot: { at: number; key: string; state: DemoState } | null = null;
+
 export async function loadState(): Promise<DemoState> {
   const contractId = rememberedContract();
-  const url = contractId ? `/api/session?contractId=${encodeURIComponent(contractId)}` : "/api/session";
-  const state = await readJson<DemoState>(await fetch(url));
-  if (contractId && !state.wallet) window.localStorage.removeItem(CONTRACT_KEY);
-  return state;
+  const key = contractId || "";
+  if (snapshot && snapshot.key === key && Date.now() - snapshot.at < 2500) return snapshot.state;
+  if (inflight) return inflight;
+  inflight = (async () => {
+    const url = contractId ? `/api/session?contractId=${encodeURIComponent(contractId)}` : "/api/session";
+    const state = await readJson<DemoState>(await fetch(url, { cache: "no-store" }));
+    if (contractId && !state.wallet) window.localStorage.removeItem(CONTRACT_KEY);
+    snapshot = { at: Date.now(), key: rememberedContract() || "", state };
+    return state;
+  })();
+  try {
+    return await inflight;
+  } finally {
+    inflight = null;
+  }
 }
 
 function notify() {
+  snapshot = null;
   window.dispatchEvent(new Event(EVENT));
 }
 
