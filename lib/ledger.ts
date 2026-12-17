@@ -1,10 +1,10 @@
 import { sql } from "@/lib/db";
 import { Keypair } from "@stellar/stellar-sdk";
-import { USDC_CODE, USDC_ISSUER, accountActivity, fundWithFriendbot, payUsdc, readSacBalance, readUsdcBalance } from "@/lib/usdc";
+import { USDC_CODE, USDC_ISSUER, accountActivity, fundWithFriendbot, payUsdc, readSacBalance, readUsdcBalance, readWalletSnapshot } from "@/lib/usdc";
 import { fundPlatformUsdc, platformKey } from "@/lib/platform";
-import { reflectorQuotes } from "@/lib/reflector";
+import { reflectorQuotes, type OracleQuote } from "@/lib/reflector";
 import { deployAndFundEscrow, escrowBalance, releaseEscrow } from "@/lib/trustless";
-import { memo, memoClear } from "@/lib/memo";
+import { memo, memoClear, memoPeek } from "@/lib/memo";
 
 export interface LedgerCampaign {
   id: string;
@@ -179,14 +179,23 @@ async function lockedBalance(accountId: string, fallback: number) {
   });
 }
 
-export async function listCampaigns() {
-  const [quotes, rows] = await Promise.all([
-    reflectorQuotes().catch(() => null),
-    sql().query(`${CAMPAIGN_SQL} ORDER BY c.created_at DESC`),
-  ]);
+function remainingLocked(row: Record<string, unknown>) {
+  return num(row.voucher_value) * Math.max(0, num(row.supply) - num(row.redeemed));
+}
+
+export async function listCampaigns(opts?: { live?: boolean }) {
+  const live = opts?.live !== false;
+  const rows = await memo("campaigns:sql", 8_000, () => sql().query(`${CAMPAIGN_SQL} ORDER BY c.created_at DESC`));
+  const quotes = live
+    ? await reflectorQuotes().catch(() => null)
+    : memoPeek<{ xlm: OracleQuote }>("reflector:quotes") ?? null;
+  const list = rows as Record<string, unknown>[];
+  if (!live) {
+    return list.map((row) => mapCampaign({ ...row, xlm_usd: quotes?.xlm.usd }, remainingLocked(row)));
+  }
   return Promise.all(
-    (rows as Record<string, unknown>[]).map(async (row) => {
-      const remaining = num(row.voucher_value) * Math.max(0, num(row.supply) - num(row.redeemed));
+    list.map(async (row) => {
+      const remaining = remainingLocked(row);
       const onEscrow = await lockedBalance(String(row.escrow_id), remaining);
       const locked = onEscrow > 0.0000001 ? onEscrow : remaining;
       return mapCampaign({ ...row, xlm_usd: quotes?.xlm.usd }, locked);
@@ -206,56 +215,65 @@ function passkeyPassport(address: string): LedgerPassport {
   };
 }
 
-async function passportFor(address: string): Promise<LedgerPassport | null> {
-  if (address.startsWith("C")) return passkeyPassport(address);
-  if (!address.startsWith("G")) return null;
-  try {
-    const activity = await accountActivity(address);
+async function walletChain(contractId: string) {
+  return memo(`chain:${contractId}`, 12_000, async () => {
+    if (contractId.startsWith("C")) {
+      const usdc = num(await readSacBalance(contractId).catch(() => "0"));
+      return { usdc, passport: passkeyPassport(contractId) };
+    }
+    if (!contractId.startsWith("G")) return { usdc: 0, passport: null as LedgerPassport | null };
+    const snap = await readWalletSnapshot(contractId);
     return {
-      handle: `${address.slice(0, 4)}…${address.slice(-4)}`,
-      score: activity.score,
-      githubVerified: false,
-      badges: [],
-      payments: activity.payments,
-      ageDays: activity.ageDays,
-      hasTrustline: activity.hasTrustline,
+      usdc: num(snap.usdc),
+      passport: {
+        handle: `${contractId.slice(0, 4)}…${contractId.slice(-4)}`,
+        score: snap.score,
+        githubVerified: false,
+        badges: [] as string[],
+        payments: snap.payments,
+        ageDays: snap.ageDays,
+        hasTrustline: snap.hasTrustline,
+      } satisfies LedgerPassport,
     };
-  } catch {
-    return null;
-  }
+  });
 }
 
-export async function getSession(contractId: string | null): Promise<LedgerSession> {
+export async function getSession(contractId: string | null, live = false): Promise<LedgerSession> {
   const db = sql();
   if (!contractId) {
-    return { wallet: null, passport: null, campaigns: await listCampaigns(), vouchers: [] };
+    return { wallet: null, passport: null, campaigns: [], vouchers: [] };
   }
 
-  const [campaigns, wallets] = await Promise.all([
-    listCampaigns(),
-    db`SELECT label, mode, contract_id, credential_id, creation_tx, network FROM wallets WHERE contract_id = ${contractId} LIMIT 1`,
-  ]);
+  const wallets = await db`SELECT label, mode, contract_id, credential_id, creation_tx, network FROM wallets WHERE contract_id = ${contractId} LIMIT 1`;
   const row = wallets[0] as Record<string, unknown> | undefined;
-  if (!row) return { wallet: null, passport: null, campaigns, vouchers: [] };
+  if (!row) return { wallet: null, passport: null, campaigns: [], vouchers: [] };
 
-  const [usdc, vouchers, passport] = await Promise.all([
-    memo(`usdc:${contractId}`, 12_000, async () =>
-      contractId.startsWith("C")
-        ? num(await readSacBalance(contractId).catch(() => "0"))
-        : num(await readUsdcBalance(contractId).catch(() => "0")),
-    ),
-    db`
-      SELECT id, campaign_id, status, claimed_at, redeemed_at, release_tx
-      FROM vouchers
-      WHERE wallet_id = (SELECT id FROM wallets WHERE contract_id = ${contractId})
-      ORDER BY claimed_at DESC
-    `,
-    passportFor(contractId),
-  ]);
+  const vouchers = await db`
+    SELECT id, campaign_id, status, claimed_at, redeemed_at, release_tx
+    FROM vouchers
+    WHERE wallet_id = (SELECT id FROM wallets WHERE contract_id = ${contractId})
+    ORDER BY claimed_at DESC
+  `;
+  const chain = live
+    ? await walletChain(contractId)
+    : {
+        usdc: 0,
+        passport: contractId.startsWith("C")
+          ? passkeyPassport(contractId)
+          : {
+              handle: `${contractId.slice(0, 4)}…${contractId.slice(-4)}`,
+              score: 25,
+              githubVerified: false,
+              badges: [] as string[],
+              payments: 0,
+              ageDays: 0,
+              hasTrustline: false,
+            },
+      };
   return {
-    wallet: mapWallet(row, usdc),
-    passport,
-    campaigns,
+    wallet: mapWallet(row, chain.usdc),
+    passport: chain.passport,
+    campaigns: [],
     vouchers: (vouchers as Record<string, unknown>[]).map(mapVoucher),
   };
 }
@@ -369,6 +387,7 @@ export async function createCampaignRecord(input: {
   const campaign = campaigns.find((item) => item.id === id);
   if (!campaign) throw new Error("campaign_missing");
   memoClear("locked:");
+  memoClear("campaigns:");
   return campaign;
 }
 
@@ -465,6 +484,7 @@ export async function redeemRecord(contractId: string, voucherId: string) {
   }
   memoClear("locked:");
   memoClear(`usdc:${contractId}`);
+  memoClear(`chain:${contractId}`);
   return { amount: num(amount), txHash };
 }
 
@@ -481,7 +501,7 @@ export async function dripFaucet(contractId: string) {
   if (!rows[0]) throw new Error("wallet_required");
   if (contractId.startsWith("G")) {
     const xlmTx = await fundWithFriendbot(contractId);
-    const held = num(await readUsdcBalance(contractId).catch(() => "0"));
+    const held = num(await readUsdcBalance(contractId, true).catch(() => "0"));
     if (held >= FAUCET_USDC) {
       return { xlm: true, usdc: held, txHash: xlmTx, note: `This account already has ${held} testnet USDC.` };
     }
@@ -489,6 +509,7 @@ export async function dripFaucet(contractId: string) {
     try {
       const txHash = await payUsdc(platformKey(), contractId, drip);
       memoClear(`usdc:${contractId}`);
+      memoClear(`chain:${contractId}`);
       return { xlm: true, usdc: FAUCET_USDC, txHash, note: `${FAUCET_USDC} testnet USDC paid on-chain into this account.` };
     } catch (error) {
       const reason = error instanceof Error ? error.message : "USDC payment failed.";
@@ -508,6 +529,7 @@ export async function dripFaucet(contractId: string) {
   await fundPlatformUsdc(FAUCET_USDC + 1);
   const txHash = await payUsdc(platformKey(), contractId, drip);
   memoClear(`usdc:${contractId}`);
+  memoClear(`chain:${contractId}`);
   return { xlm: false, usdc: FAUCET_USDC, txHash, note: `${FAUCET_USDC} testnet USDC paid on-chain into this Passkey wallet.` };
 }
 

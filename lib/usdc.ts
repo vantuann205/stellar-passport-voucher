@@ -27,6 +27,20 @@ function chainError(error: unknown) {
   return error instanceof Error ? error.message : "Stellar did not accept the transaction.";
 }
 
+async function withTimeout<T>(promise: Promise<T>, ms: number) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error("horizon_timeout")), ms);
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
 async function loadAccount(publicKey: string) {
   let last: unknown;
   for (let attempt = 0; attempt < 8; attempt += 1) {
@@ -38,6 +52,14 @@ async function loadAccount(publicKey: string) {
     }
   }
   throw last instanceof Error ? last : new Error("Horizon could not see that account yet.");
+}
+
+async function peekAccount(publicKey: string) {
+  try {
+    return await withTimeout(server.loadAccount(publicKey), 2500);
+  } catch {
+    return null;
+  }
 }
 
 async function submit(keypair: Keypair, operations: Parameters<TransactionBuilder["addOperation"]>[0][]) {
@@ -71,8 +93,7 @@ export async function fundWithFriendbot(publicKey: string) {
   }
 }
 
-export async function readUsdcBalance(publicKey: string) {
-  const account = await loadAccount(publicKey);
+function usdcFromAccount(account: Horizon.AccountResponse) {
   const row = account.balances.find(
     (item) =>
       item.asset_type !== "native" &&
@@ -83,8 +104,57 @@ export async function readUsdcBalance(publicKey: string) {
   return row && "balance" in row ? row.balance : "0";
 }
 
+export async function readUsdcBalance(publicKey: string, wait = false) {
+  const account = wait ? await loadAccount(publicKey) : await peekAccount(publicKey);
+  if (!account) return "0";
+  return usdcFromAccount(account);
+}
+
+export async function readWalletSnapshot(publicKey: string) {
+  const empty = {
+    usdc: "0",
+    score: 25,
+    payments: 0,
+    ageDays: 0,
+    hasTrustline: false,
+    xlm: 0,
+  };
+  const account = await peekAccount(publicKey);
+  if (!account) return empty;
+  const hasTrust = account.balances.some(
+    (item) => "asset_code" in item && item.asset_code === USDC_CODE && item.asset_issuer === USDC_ISSUER,
+  );
+  const xlm = account.balances.find((item) => item.asset_type === "native");
+  const xlmBalance = xlm && "balance" in xlm ? Number(xlm.balance) : 0;
+  const modified = "last_modified_time" in account ? String(account.last_modified_time) : "";
+  const created = Date.parse(modified) || Date.now();
+  const ageDays = Math.max(0, (Date.now() - created) / 86_400_000);
+  let paymentCount = 0;
+  try {
+    const payments = await withTimeout(server.payments().forAccount(publicKey).limit(20).call(), 2000);
+    paymentCount = payments.records.length;
+  } catch {
+    paymentCount = 0;
+  }
+  let score = 25;
+  if (ageDays >= 1) score += 20;
+  if (paymentCount >= 3) score += 20;
+  else if (paymentCount >= 1) score += 10;
+  if (hasTrust) score += 20;
+  if (xlmBalance >= 2) score += 15;
+  return {
+    usdc: usdcFromAccount(account),
+    score: Math.min(100, score),
+    payments: paymentCount,
+    ageDays: Math.round(ageDays * 10) / 10,
+    hasTrustline: hasTrust,
+    xlm: xlmBalance,
+  };
+}
+
 export async function accountActivity(publicKey: string) {
-  const account = await loadAccount(publicKey);
+  const account = await peekAccount(publicKey);
+  if (!account) throw new Error("Horizon could not see that account yet.");
   const payments = await server.payments().forAccount(publicKey).limit(20).call();
   const modified = "last_modified_time" in account ? String(account.last_modified_time) : "";
   const created = Date.parse(modified) || Date.now();

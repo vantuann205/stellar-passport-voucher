@@ -2,13 +2,32 @@
 
 import { useEffect, useState } from "react";
 import { createSmartWallet, unlockSmartWallet } from "@/lib/passkey";
-import { connectExternalWallet, connectWallet, disconnectWallet, dripFaucet, loadState, subscribe, type DemoState } from "@/lib/store";
-import { connectStellarWallet, connectStellarWalletPicker, disconnectStellarWallet, listStellarWallets, type StellarWalletChoice } from "@/lib/stellar-wallet";
+import { connectExternalWallet, connectWallet, disconnectWallet, dripFaucet, loadLiveState, loadState, rememberedWallet, subscribe, type DemoState } from "@/lib/store";
+import { connectStellarWallet, disconnectStellarWallet, listStellarWallets, type StellarWalletChoice } from "@/lib/stellar-wallet";
 import { AppLink } from "@/components/AppLink";
 import { Frame, PageTitle } from "./Frame";
 
+function mergeWallet(prev: DemoState, next: DemoState): DemoState {
+  const local = rememberedWallet();
+  if (local && !next.wallet) {
+    return { ...next, wallet: prev.wallet ?? local, vouchers: next.vouchers.length ? next.vouchers : prev.vouchers };
+  }
+  if (prev.wallet && next.wallet && prev.wallet.contractId === next.wallet.contractId) {
+    return {
+      ...next,
+      wallet: { ...next.wallet, usdc: next.wallet.usdc || prev.wallet.usdc, label: next.wallet.label || prev.wallet.label },
+    };
+  }
+  return next;
+}
+
 export function WalletPanel() {
-  const [state, setState] = useState<DemoState | null>(null);
+  const [state, setState] = useState<DemoState>({
+    wallet: null,
+    passport: null,
+    campaigns: [],
+    vouchers: [],
+  });
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [note, setNote] = useState("");
@@ -16,8 +35,16 @@ export function WalletPanel() {
   const [lastTx, setLastTx] = useState("");
 
   useEffect(() => {
+    const local = rememberedWallet();
+    if (local) paintWallet(local);
+    const apply = (next: DemoState) => setState((prev) => mergeWallet(prev, next));
     const refresh = () => {
-      loadState().then(setState).catch(() => setState({ wallet: null, passport: null, campaigns: [], vouchers: [] }));
+      loadState()
+        .then((next) => {
+          apply(next);
+          if (rememberedWallet()) void loadLiveState().then(apply).catch(() => undefined);
+        })
+        .catch(() => undefined);
     };
     refresh();
     return subscribe(refresh);
@@ -33,6 +60,14 @@ export function WalletPanel() {
     setPending(true);
     try {
       const session = await createSmartWallet();
+      paintWallet({
+        label: session.label,
+        mode: "passkey",
+        contractId: session.contractId,
+        credentialId: session.credentialId,
+        creationTx: session.creationTx,
+        usdc: 0,
+      });
       await connectWallet(session);
       setNote("Smart wallet deployed on Stellar testnet. This passkey can authorize claim and redeem.");
     } catch (err) {
@@ -42,9 +77,29 @@ export function WalletPanel() {
     }
   }
 
+  function paintWallet(wallet: DemoState["wallet"]) {
+    setState((prev) => ({
+      wallet,
+      passport: prev?.passport ?? null,
+      campaigns: prev?.campaigns ?? [],
+      vouchers: prev?.vouchers ?? [],
+    }));
+  }
+
   async function finishStellarConnect(session: { label: string; address: string }) {
-    await connectExternalWallet({ label: session.label, address: session.address });
-    setNote(`${session.label} is connected on Stellar testnet. Claim and redeem will ask this wallet to sign.`);
+    paintWallet({
+      label: session.label,
+      mode: "stellar",
+      contractId: session.address,
+      usdc: 0,
+    });
+    try {
+      await connectExternalWallet({ label: session.label, address: session.address });
+      setNote(`${session.label} is connected on Stellar testnet. Claim and redeem will ask this wallet to sign.`);
+    } catch (err) {
+      paintWallet(null);
+      throw err;
+    }
   }
 
   async function onConnect(choice: StellarWalletChoice) {
@@ -53,19 +108,6 @@ export function WalletPanel() {
     setPending(true);
     try {
       await finishStellarConnect(await connectStellarWallet(choice.id));
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
-    } finally {
-      setPending(false);
-    }
-  }
-
-  async function onPickWallet() {
-    setError("");
-    setNote("");
-    setPending(true);
-    try {
-      await finishStellarConnect(await connectStellarWalletPicker());
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -86,8 +128,8 @@ export function WalletPanel() {
       }
       setNote(result.note);
       if (result.txHash) setLastTx(result.txHash);
-      const next = await loadState();
-      setState(next);
+      const next = await loadLiveState();
+      setState((prev) => mergeWallet(prev, next));
     } catch (err) {
       setError(err instanceof Error ? err.message : "The faucet did not send funds.");
     } finally {
@@ -133,22 +175,9 @@ export function WalletPanel() {
         body="Windows Hello deploys a Soroban smart wallet. Varial, Rabet, LOBSTR, xBull, and MetaMask sign with the account already in the extension."
       />
 
-      {!state ? (
-        <p className="mt-8 font-bold">Opening the wallet…</p>
-      ) : !ready ? (
+      {!ready ? (
         <div className="mt-8">
           {error && <p role="alert" className="mb-4 rounded-2xl bg-(--pink) px-4 py-3 font-bold">{error}</p>}
-          <p className="mb-4 max-w-xl font-semibold opacity-80">
-            Stellar wallets need the browser extension installed and unlocked. If a tap fails, the install page opens. Windows Hello does not need an extension.
-          </p>
-          <button
-            type="button"
-            onClick={onPickWallet}
-            disabled={pending}
-            className="kt-btn mb-4 rounded-full bg-(--ink) px-5 py-3 font-extrabold text-(--paper) disabled:opacity-70"
-          >
-            {pending ? "Opening wallet…" : "Open Stellar wallet picker"}
-          </button>
           <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             <li>
               <button type="button" onClick={onCreate} disabled={pending} className="kt-sticker flex h-full w-full items-center gap-3 rounded-[24px] bg-(--butter) p-4 text-left disabled:opacity-70">

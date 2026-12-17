@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { unlockSmartWallet } from "@/lib/passkey";
 import { signWalletAction } from "@/lib/stellar-wallet";
-import { claimVoucher, loadState, subscribe, type DemoState } from "@/lib/store";
+import { claimVoucher, loadCampaigns, loadLiveState, loadState, subscribe, type DemoState } from "@/lib/store";
 import { AppLink } from "@/components/AppLink";
 import { Frame, PageTitle } from "./Frame";
 
@@ -15,7 +15,9 @@ export function ClaimPanel({ campaignId }: { campaignId: string }) {
 
   useEffect(() => {
     const refresh = () => {
-      loadState().then(setState).catch(() => setState({ wallet: null, passport: null, campaigns: [], vouchers: [] }));
+      Promise.all([loadLiveState().catch(() => loadState()), loadCampaigns()])
+        .then(([session, campaigns]) => setState({ ...session, campaigns }))
+        .catch(() => setState({ wallet: null, passport: null, campaigns: [], vouchers: [] }));
     };
     refresh();
     return subscribe(refresh);

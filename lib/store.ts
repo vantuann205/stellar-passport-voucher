@@ -40,10 +40,37 @@ export interface DemoState {
 }
 
 const CONTRACT_KEY = "spv-wallet-contract";
+const WALLET_KEY = "spv-wallet";
 const EVENT = "spv-ledger";
 
+export function rememberedWallet(): WalletState | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(WALLET_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as WalletState;
+      if (parsed.contractId) return { ...parsed, usdc: Number(parsed.usdc) || 0 };
+    }
+  } catch {
+    /* ignore */
+  }
+  const contractId = window.localStorage.getItem(CONTRACT_KEY);
+  if (!contractId) return null;
+  return {
+    label: "Wallet",
+    mode: contractId.startsWith("C") ? "passkey" : "stellar",
+    contractId,
+    usdc: 0,
+  };
+}
+
 function rememberedContract() {
-  return window.localStorage.getItem(CONTRACT_KEY);
+  return rememberedWallet()?.contractId ?? window.localStorage.getItem(CONTRACT_KEY);
+}
+
+function persistWallet(wallet: WalletState) {
+  window.localStorage.setItem(CONTRACT_KEY, wallet.contractId);
+  window.localStorage.setItem(WALLET_KEY, JSON.stringify({ ...wallet, usdc: wallet.usdc || 0 }));
 }
 
 async function readJson<T>(response: Response): Promise<T> {
@@ -53,25 +80,52 @@ async function readJson<T>(response: Response): Promise<T> {
 }
 
 let inflight: Promise<DemoState> | null = null;
+let inflightKey = "";
 let snapshot: { at: number; key: string; state: DemoState } | null = null;
 
 export async function loadState(): Promise<DemoState> {
   const contractId = rememberedContract();
   const key = contractId || "";
   if (snapshot && snapshot.key === key && Date.now() - snapshot.at < 2500) return snapshot.state;
-  if (inflight) return inflight;
+  if (inflight && inflightKey === key) return inflight;
+  inflightKey = key;
   inflight = (async () => {
-    const url = contractId ? `/api/session?contractId=${encodeURIComponent(contractId)}` : "/api/session";
+    const url = contractId
+      ? `/api/session?contractId=${encodeURIComponent(contractId)}`
+      : "/api/session";
     const state = await readJson<DemoState>(await fetch(url, { cache: "no-store" }));
-    if (contractId && !state.wallet) window.localStorage.removeItem(CONTRACT_KEY);
-    snapshot = { at: Date.now(), key: rememberedContract() || "", state };
-    return state;
+    const still = rememberedContract();
+    if (contractId && !state.wallet && still === contractId) {
+      window.localStorage.removeItem(CONTRACT_KEY);
+      window.localStorage.removeItem(WALLET_KEY);
+    }
+    const next = { ...state, campaigns: state.campaigns ?? [] };
+    snapshot = { at: Date.now(), key: rememberedContract() || "", state: next };
+    return next;
   })();
   try {
     return await inflight;
   } finally {
-    inflight = null;
+    if (inflightKey === key) {
+      inflight = null;
+      inflightKey = "";
+    }
   }
+}
+
+export async function loadCampaigns(): Promise<Campaign[]> {
+  return readJson<Campaign[]>(await fetch("/api/campaigns"));
+}
+
+export async function loadLiveState(): Promise<DemoState> {
+  const contractId = rememberedContract();
+  if (!contractId) return loadState();
+  const state = await readJson<DemoState>(
+    await fetch(`/api/session?contractId=${encodeURIComponent(contractId)}&live=1`, { cache: "no-store" }),
+  );
+  const next = { ...state, campaigns: state.campaigns ?? [] };
+  snapshot = { at: Date.now(), key: contractId, state: next };
+  return next;
 }
 
 function notify() {
@@ -82,7 +136,7 @@ function notify() {
 export function subscribe(listener: () => void) {
   const onStore = () => listener();
   const onStorage = (event: StorageEvent) => {
-    if (event.key === CONTRACT_KEY) listener();
+    if (event.key === CONTRACT_KEY || event.key === WALLET_KEY) listener();
   };
   window.addEventListener(EVENT, onStore);
   window.addEventListener("storage", onStorage);
@@ -93,27 +147,38 @@ export function subscribe(listener: () => void) {
 }
 
 export async function connectExternalWallet(session: { label: string; address: string }) {
+  persistWallet({ label: session.label, mode: "stellar", contractId: session.address, usdc: 0 });
+  snapshot = null;
   await readJson(await fetch("/api/wallets/stellar", {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(session),
   }));
-  window.localStorage.setItem(CONTRACT_KEY, session.address);
   notify();
 }
 
 export async function connectWallet(session: DeployedWallet) {
+  persistWallet({
+    label: session.label,
+    mode: "passkey",
+    contractId: session.contractId,
+    credentialId: session.credentialId,
+    creationTx: session.creationTx,
+    usdc: 0,
+  });
+  snapshot = null;
   await readJson(await fetch("/api/wallets", {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(session),
   }));
-  window.localStorage.setItem(CONTRACT_KEY, session.contractId);
   notify();
 }
 
 export function disconnectWallet() {
   window.localStorage.removeItem(CONTRACT_KEY);
+  window.localStorage.removeItem(WALLET_KEY);
+  snapshot = null;
   notify();
 }
 

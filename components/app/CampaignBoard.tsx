@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { escrowTotals } from "@/lib/rules";
-import { loadState, subscribe, type DemoState } from "@/lib/store";
+import { loadCampaigns, loadState, subscribe, type DemoState } from "@/lib/store";
 import { AppLink } from "@/components/AppLink";
 import { Frame, PageTitle } from "./Frame";
 
@@ -11,7 +11,9 @@ export function CampaignBoard() {
 
   useEffect(() => {
     const refresh = () => {
-      loadState().then(setState).catch(() => setState({ wallet: null, passport: null, campaigns: [], vouchers: [] }));
+      Promise.all([loadState(), loadCampaigns()])
+        .then(([session, campaigns]) => setState({ ...session, campaigns }))
+        .catch(() => setState({ wallet: null, passport: null, campaigns: [], vouchers: [] }));
     };
     refresh();
     return subscribe(refresh);

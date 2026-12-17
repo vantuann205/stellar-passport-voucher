@@ -26,10 +26,6 @@ function ensureKit() {
   StellarWalletsKit.init({
     modules: allowedModules(),
     network: Networks.TESTNET,
-    authModal: {
-      showInstallLabel: true,
-      hideUnsupportedWallets: false,
-    },
   });
   ready = true;
 }
@@ -67,12 +63,6 @@ export async function connectStellarWallet(moduleId: string) {
   const choice = listStellarWallets().find((item) => item.id === moduleId);
   const name = choice?.name ?? "That wallet";
   try {
-    const supported = await StellarWalletsKit.refreshSupportedWallets();
-    const meta = supported.find((item) => item.id === moduleId);
-    if (meta && !meta.isAvailable) {
-      if (choice?.url) window.open(choice.url, "_blank", "noopener,noreferrer");
-      throw new Error(`Install ${name} (${choice?.url ?? "the wallet site"}), unlock it, then tap connect again.`);
-    }
     StellarWalletsKit.setWallet(moduleId);
     const { address } = await StellarWalletsKit.fetchAddress();
     if (!address.startsWith("G") || address.length < 50) {
@@ -80,21 +70,17 @@ export async function connectStellarWallet(moduleId: string) {
     }
     return { address, label: name };
   } catch (error) {
-    throw walletError(error, name);
-  }
-}
-
-export async function connectStellarWalletPicker() {
-  ensureKit();
-  try {
-    const { address } = await StellarWalletsKit.authModal();
-    if (!address.startsWith("G") || address.length < 50) {
-      throw new Error("That wallet did not return a Stellar account.");
+    try {
+      const supported = await StellarWalletsKit.refreshSupportedWallets();
+      const meta = supported.find((item) => item.id === moduleId);
+      if (meta && !meta.isAvailable) {
+        if (choice?.url) window.open(choice.url, "_blank", "noopener,noreferrer");
+        throw new Error(`Install ${name} (${choice?.url ?? "the wallet site"}), unlock it, then tap connect again.`);
+      }
+    } catch (hint) {
+      if (hint instanceof Error && hint.message.startsWith("Install ")) throw hint;
     }
-    const selected = StellarWalletsKit.selectedModule;
-    return { address, label: selected?.productName ?? "Stellar wallet" };
-  } catch (error) {
-    throw walletError(error, "The wallet picker");
+    throw walletError(error, name);
   }
 }
 
