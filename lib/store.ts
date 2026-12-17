@@ -109,7 +109,6 @@ export interface NewCampaignInput {
   minScore: number;
   voucherValue: number;
   supply: number;
-  receiver: string;
 }
 
 export async function createCampaign(input: NewCampaignInput): Promise<Campaign> {
@@ -136,6 +135,22 @@ export async function claimVoucher(campaignId: string, signature?: string): Prom
   if (!response.ok || !body.ok) return { ok: false, error: body.error || "The claim was rejected." };
   notify();
   return body;
+}
+
+export type FaucetResult = { ok: true; usdc: number; txHash: string; note: string } | { ok: false; error: string };
+
+export async function dripFaucet(): Promise<FaucetResult> {
+  const contractId = rememberedContract();
+  if (!contractId) return { ok: false, error: "Connect a wallet before using the faucet." };
+  const response = await fetch("/api/faucet", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ contractId }),
+  });
+  const body = (await response.json()) as FaucetResult & { error?: string; note?: string; txHash?: string; usdc?: number };
+  if (!response.ok || !body.ok) return { ok: false, error: body.error || "The faucet did not send funds." };
+  notify();
+  return { ok: true, usdc: body.usdc ?? 0, txHash: body.txHash ?? "", note: body.note ?? "Testnet funds sent." };
 }
 
 export type RedeemResult = { ok: true; amount: number; txHash: string } | { ok: false; error: string };

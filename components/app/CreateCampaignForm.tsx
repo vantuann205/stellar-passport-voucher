@@ -12,7 +12,6 @@ const EMPTY = {
   minScore: "20",
   voucherValue: "0.5",
   supply: "1",
-  receiver: "",
 };
 
 export function CreateCampaignForm() {
@@ -44,7 +43,6 @@ export function CreateCampaignForm() {
     const minScore = Number(form.minScore);
     const voucherValue = Number(form.voucherValue);
     const supply = Number(form.supply);
-    const receiver = form.receiver.trim();
 
     if (project.length < 2) return setError("Project name needs at least 2 characters.");
     if (name.length < 3) return setError("Campaign name needs at least 3 characters.");
@@ -52,7 +50,6 @@ export function CreateCampaignForm() {
     if (!Number.isFinite(minScore) || minScore < 0 || minScore > 100) return setError("Passport score gate must be between 0 and 100.");
     if (!Number.isFinite(voucherValue) || voucherValue < 0.1 || voucherValue > 2) return setError("Voucher value must be between 0.1 and 2 USDC on testnet.");
     if (!Number.isInteger(supply) || supply < 1 || supply > 5) return setError("Supply must be a whole number from 1 to 5.");
-    if (!/^G[A-Z2-7]{55}$/.test(receiver)) return setError("Payout must be a 56-character Stellar G account.");
 
     setPending(true);
     try {
@@ -63,7 +60,6 @@ export function CreateCampaignForm() {
         minScore,
         voucherValue,
         supply,
-        receiver,
       });
       router.push(`/campaigns/${campaign.id}`);
     } catch (err) {
@@ -79,7 +75,7 @@ export function CreateCampaignForm() {
       <PageTitle
         kicker="Issuer"
         title="Lock the budget first."
-        body="Publishing reads Reflector for XLM/USD, swaps testnet XLM for USDC, and deploys a Trustless Work escrow contract."
+        body="Publishing reads Reflector for XLM/USD, swaps testnet XLM for USDC, and locks it in a Trustless Work escrow. Redeem pays the wallet that claimed."
       />
 
       <form onSubmit={onSubmit} className="kt-sticker mt-10 grid max-w-2xl gap-4 rounded-[28px] bg-white p-6 sm:p-8">
@@ -94,10 +90,6 @@ export function CreateCampaignForm() {
         <label className="grid gap-1.5 font-bold">
           Who can claim
           <textarea className="kt-field min-h-24" value={form.summary} onChange={(e) => update("summary", e.target.value)} placeholder="10 USDC for builders with a hackathon badge." />
-        </label>
-        <label className="grid gap-1.5 font-bold">
-          Payout G account
-          <input className="kt-field" value={form.receiver} onChange={(e) => update("receiver", e.target.value)} placeholder="G..." />
         </label>
         <div className="grid gap-4 sm:grid-cols-3">
           <label className="grid gap-1.5 font-bold">

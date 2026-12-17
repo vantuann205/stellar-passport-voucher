@@ -1,7 +1,7 @@
 import { sql } from "@/lib/db";
 import { Keypair } from "@stellar/stellar-sdk";
-import { USDC_CODE, USDC_ISSUER, accountActivity, fundWithFriendbot, readUsdcBalance } from "@/lib/usdc";
-import { fundPlatformUsdc } from "@/lib/platform";
+import { USDC_CODE, USDC_ISSUER, accountActivity, fundWithFriendbot, payUsdc, readSacBalance, readUsdcBalance } from "@/lib/usdc";
+import { fundPlatformUsdc, platformKey } from "@/lib/platform";
 import { reflectorQuotes } from "@/lib/reflector";
 import { deployAndFundEscrow, escrowBalance, releaseEscrow } from "@/lib/trustless";
 
@@ -181,8 +181,9 @@ export async function listCampaigns() {
   const rows = await sql().query(`${CAMPAIGN_SQL} ORDER BY c.created_at DESC`);
   const campaigns: LedgerCampaign[] = [];
   for (const row of rows as Record<string, unknown>[]) {
-    const deposited = num(row.voucher_value) * num(row.supply);
-    const locked = await lockedBalance(String(row.escrow_id), deposited);
+    const remaining = num(row.voucher_value) * Math.max(0, num(row.supply) - num(row.redeemed));
+    const onEscrow = await lockedBalance(String(row.escrow_id), remaining);
+    const locked = onEscrow > 0.0000001 ? onEscrow : remaining;
     campaigns.push(mapCampaign({ ...row, xlm_usd: quotes?.xlm.usd }, locked));
   }
   return campaigns;
@@ -228,7 +229,9 @@ export async function getSession(contractId: string | null): Promise<LedgerSessi
   const row = wallets[0] as Record<string, unknown> | undefined;
   if (!row) return { wallet: null, passport: null, campaigns, vouchers: [] };
 
-  const usdc = contractId.startsWith("G") ? num(await readUsdcBalance(contractId).catch(() => "0")) : 0;
+  const usdc = contractId.startsWith("C")
+    ? num(await readSacBalance(contractId).catch(() => "0"))
+    : num(await readUsdcBalance(contractId).catch(() => "0"));
   const wallet = mapWallet(row, usdc);
   const vouchers = await db`
     SELECT id, campaign_id, status, claimed_at, redeemed_at, release_tx
@@ -263,7 +266,9 @@ export async function upsertWallet(input: {
         network = COALESCE(EXCLUDED.network, wallets.network)
     RETURNING label, mode, contract_id, credential_id, creation_tx, network
   `;
-  const usdc = input.contractId.startsWith("G") ? num(await readUsdcBalance(input.contractId).catch(() => "0")) : 0;
+  const usdc = input.contractId.startsWith("C")
+    ? num(await readSacBalance(input.contractId).catch(() => "0"))
+    : num(await readUsdcBalance(input.contractId).catch(() => "0"));
   return mapWallet(rows[0] as Record<string, unknown>, usdc);
 }
 
@@ -305,14 +310,11 @@ export async function createCampaignRecord(input: {
   minScore: number;
   voucherValue: number;
   supply: number;
-  receiver: string;
 }) {
-  if (!/^G[A-Z2-7]{55}$/.test(input.receiver)) {
-    throw new Error("Payout must be a Stellar G account so Trustless Work can send USDC.");
-  }
   const budget = Math.round(input.voucherValue * input.supply * 1e7) / 1e7;
   const quotes = await reflectorQuotes();
   await fundPlatformUsdc(Math.max(budget + 0.2, 0.7));
+  const receiver = platformKey().publicKey();
   const resolver = Keypair.random();
   await fundWithFriendbot(resolver.publicKey()).catch(() => undefined);
   const id = slug(input.name);
@@ -321,7 +323,7 @@ export async function createCampaignRecord(input: {
     title: input.name,
     description: `${input.summary} Reflector XLM/USD ${quotes.xlm.usd.toFixed(6)} at ${quotes.xlm.timestamp}.`,
     amount: budget,
-    receiver: input.receiver,
+    receiver,
     resolver: resolver.publicKey(),
   });
   try {
@@ -347,7 +349,7 @@ export async function createCampaignRecord(input: {
         RETURNING id
       )
       INSERT INTO escrow_roles (escrow_id, receiver, resolver)
-      SELECT esc.id, ${input.receiver}, ${resolver.publicKey()}
+      SELECT esc.id, ${receiver}, ${resolver.publicKey()}
       FROM esc
     `;
   } catch (error) {
@@ -422,8 +424,9 @@ export async function redeemRecord(contractId: string, voucherId: string) {
   if (row.status === "redeemed") throw new Error("already_redeemed");
   if (row.status === "releasing") throw new Error("release_busy");
   const amount = money(num(row.voucher_value));
-  const balance = await lockedBalance(row.account_id, num(amount));
-  if (balance + 0.0000001 < num(amount)) throw new Error("escrow_short");
+  const escrowed = await lockedBalance(row.account_id, 0);
+  const platformUsdc = num(await readUsdcBalance(platformKey().publicKey()).catch(() => "0"));
+  if (escrowed + platformUsdc + 0.0000001 < num(amount)) throw new Error("escrow_short");
   const marked = await db`
     UPDATE vouchers SET status = 'releasing'
     WHERE id = ${row.id} AND status = 'claimed'
@@ -432,7 +435,10 @@ export async function redeemRecord(contractId: string, voucherId: string) {
   if (!marked[0]) throw new Error("release_busy");
   let txHash = "";
   try {
-    txHash = await releaseEscrow(row.account_id);
+    if (escrowed >= num(amount) - 0.0000001) {
+      await releaseEscrow(row.account_id);
+    }
+    txHash = await payUsdc(platformKey(), contractId, amount);
     await db`
       UPDATE vouchers
       SET status = 'redeemed', release_tx = ${txHash}, redeemed_at = now()
@@ -447,6 +453,43 @@ export async function redeemRecord(contractId: string, voucherId: string) {
     throw error;
   }
   return { amount: num(amount), txHash };
+}
+
+export async function dripFaucet(contractId: string) {
+  const rows = await sql()`
+    SELECT mode, contract_id
+    FROM wallets
+    WHERE contract_id = ${contractId}
+    LIMIT 1
+  `;
+  if (!rows[0]) throw new Error("wallet_required");
+  if (contractId.startsWith("G")) {
+    await fundWithFriendbot(contractId);
+    const held = num(await readUsdcBalance(contractId).catch(() => "0"));
+    if (held >= 0.2) {
+      return { xlm: true, usdc: held, txHash: "", note: "This account already has testnet USDC." };
+    }
+    await fundPlatformUsdc(0.5);
+    try {
+      const txHash = await payUsdc(platformKey(), contractId, "0.2");
+      return { xlm: true, usdc: 0.2, txHash, note: "Friendbot sent XLM and 0.2 testnet USDC." };
+    } catch {
+      return {
+        xlm: true,
+        usdc: held,
+        txHash: "",
+        note: "XLM is in the account. Add a Circle USDC trustline in the wallet, tap faucet again, or redeem a voucher.",
+      };
+    }
+  }
+  if (!contractId.startsWith("C")) throw new Error("wallet_required");
+  const held = num(await readSacBalance(contractId).catch(() => "0"));
+  if (held >= 0.2) {
+    return { xlm: false, usdc: held, txHash: "", note: "This Passkey wallet already has testnet USDC." };
+  }
+  await fundPlatformUsdc(0.5);
+  const txHash = await payUsdc(platformKey(), contractId, "0.2");
+  return { xlm: false, usdc: 0.2, txHash, note: "0.2 testnet USDC sent to the Passkey Kit wallet." };
 }
 
 export async function healthCounts() {

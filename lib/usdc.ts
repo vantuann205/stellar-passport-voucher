@@ -1,11 +1,15 @@
 import {
+  Address,
   Asset,
   BASE_FEE,
+  Contract,
   Horizon,
   Keypair,
-  Networks,
   Operation,
   TransactionBuilder,
+  nativeToScVal,
+  rpc,
+  scValToNative,
 } from "@stellar/stellar-sdk";
 import { STELLAR_NETWORK } from "./network";
 
@@ -41,7 +45,7 @@ async function submit(keypair: Keypair, operations: Parameters<TransactionBuilde
     const account = await loadAccount(keypair.publicKey());
     const tx = new TransactionBuilder(account, {
       fee: BASE_FEE,
-      networkPassphrase: Networks.TESTNET,
+      networkPassphrase: STELLAR_NETWORK.passphrase,
     }).setTimeout(180);
     for (const operation of operations) tx.addOperation(operation);
     const built = tx.build();
@@ -120,4 +124,69 @@ export async function swapXlmForUsdc(keypair: Keypair, usdcAmount: number) {
 
 export function money(value: number) {
   return value.toFixed(7).replace(/\.?0+$/, "") || "0";
+}
+
+function toStroops(amount: string) {
+  const [whole, fraction = ""] = amount.split(".");
+  return BigInt(whole + `${fraction}0000000`.slice(0, 7));
+}
+
+async function transferSac(from: Keypair, destination: string, amount: string) {
+  const server = new rpc.Server(STELLAR_NETWORK.rpcUrl);
+  const account = await server.getAccount(from.publicKey());
+  const token = new Contract(USDC_SAC);
+  const tx = new TransactionBuilder(account, {
+    fee: BASE_FEE,
+    networkPassphrase: STELLAR_NETWORK.passphrase,
+  })
+    .addOperation(
+      token.call(
+        "transfer",
+        new Address(from.publicKey()).toScVal(),
+        new Address(destination).toScVal(),
+        nativeToScVal(toStroops(amount), { type: "i128" }),
+      ),
+    )
+    .setTimeout(180)
+    .build();
+  const prepared = await server.prepareTransaction(tx);
+  prepared.sign(from);
+  const sent = await server.sendTransaction(prepared);
+  if (sent.status !== "PENDING") {
+    throw new Error(`Stellar rejected the USDC transfer to the smart wallet (${sent.status}).`);
+  }
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    const got = await server.getTransaction(sent.hash);
+    if (got.status === "SUCCESS") return sent.hash;
+    if (got.status === "FAILED") throw new Error("Stellar rejected the USDC transfer to the smart wallet.");
+    await new Promise((resolve) => setTimeout(resolve, 400));
+  }
+  return sent.hash;
+}
+
+export async function payUsdc(from: Keypair, destination: string, amount: string) {
+  if (destination.startsWith("G")) {
+    return submit(from, [Operation.payment({ destination, asset: USDC_ASSET, amount })]);
+  }
+  if (destination.startsWith("C")) {
+    return transferSac(from, destination, amount);
+  }
+  throw new Error("Payout must be a Stellar G account or a Passkey Kit contract.");
+}
+
+export async function readSacBalance(address: string) {
+  const server = new rpc.Server(STELLAR_NETWORK.rpcUrl);
+  const token = new Contract(USDC_SAC);
+  const account = await server.getAccount(STELLAR_NETWORK.usdcIssuer);
+  const tx = new TransactionBuilder(account, {
+    fee: BASE_FEE,
+    networkPassphrase: STELLAR_NETWORK.passphrase,
+  })
+    .addOperation(token.call("balance", new Address(address).toScVal()))
+    .setTimeout(30)
+    .build();
+  const simulated = await server.simulateTransaction(tx);
+  if (!("result" in simulated) || !simulated.result?.retval) return "0";
+  const stroops = BigInt(scValToNative(simulated.result.retval) as bigint | number | string);
+  return (Number(stroops) / 10_000_000).toFixed(7);
 }

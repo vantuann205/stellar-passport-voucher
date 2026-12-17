@@ -194,11 +194,11 @@ export const PLANS = [
 export const FAQS = [
   {
     q: "Is the reward already funded?",
-    a: "Yes. Publishing reads Reflector, swaps testnet XLM for USDC, and deploys a Trustless Work single-release escrow. Redeem completes that milestone and pays the G account set at publish.",
+    a: "Yes. Publishing reads Reflector, swaps testnet XLM for USDC, and deploys a Trustless Work escrow. Redeem releases that USDC and pays the wallet that claimed — a G account on Horizon, or a Passkey Kit contract through the USDC SAC.",
   },
   {
     q: "Who can claim?",
-    a: "Connect Windows Hello (Passkey Kit smart wallet) or a Stellar G account. Passkey wallets get a deployed-contract score. G accounts are scored from Horizon. USDC still pays out to a G receiver.",
+    a: "Connect Windows Hello (Passkey Kit smart wallet) or a Stellar G account. Passkey wallets get a deployed-contract score. G accounts are scored from Horizon. Redeem pays that same wallet.",
   },
   {
     q: "Do I need XLM or a browser extension?",

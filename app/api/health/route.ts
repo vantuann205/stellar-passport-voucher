@@ -14,7 +14,7 @@ export async function GET() {
       reflector: quotes
         ? { xlmUsd: quotes.xlm.usd, usdcUsd: quotes.usdc.usd, contract: quotes.xlm.contractId }
         : null,
-      trustlessWork: trustlessConfigured(),
+      trustlessWork: await trustlessConfigured(),
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : "The ledger did not respond.";
