@@ -217,7 +217,10 @@ export async function claimVoucher(campaignId: string, signature?: string): Prom
   return body;
 }
 
-export type FaucetResult = { ok: true; usdc: number; txHash: string; note: string } | { ok: false; error: string };
+export type FaucetResult =
+  | { ok: true; usdc: number; txHash: string; note: string }
+  | { ok: false; error: string; needTrustline?: false }
+  | { ok: false; error: string; needTrustline: true; xdr: string; txHash?: string };
 
 export async function dripFaucet(): Promise<FaucetResult> {
   const contractId = rememberedContract();
@@ -227,7 +230,23 @@ export async function dripFaucet(): Promise<FaucetResult> {
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ contractId }),
   });
-  const body = (await response.json()) as FaucetResult & { error?: string; note?: string; txHash?: string; usdc?: number };
+  const body = (await response.json()) as FaucetResult & {
+    error?: string;
+    note?: string;
+    txHash?: string;
+    usdc?: number;
+    xdr?: string;
+    needTrustline?: boolean;
+  };
+  if (body.needTrustline && body.xdr) {
+    return {
+      ok: false,
+      needTrustline: true,
+      xdr: body.xdr,
+      txHash: body.txHash,
+      error: body.error || "Sign the Circle USDC trustline in the wallet.",
+    };
+  }
   if (!response.ok || !body.ok) return { ok: false, error: body.error || "The faucet did not send funds." };
   notify();
   return { ok: true, usdc: body.usdc ?? 0, txHash: body.txHash ?? "", note: body.note ?? "Testnet funds sent." };

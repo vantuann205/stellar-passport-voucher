@@ -101,6 +101,31 @@ export async function signWalletAction(action: "claim" | "redeem", subject: stri
   }
 }
 
+export async function signUsdcTrustline(xdr: string, address: string) {
+  ensureKit();
+  try {
+    const { signedTxXdr } = await StellarWalletsKit.signTransaction(xdr, {
+      networkPassphrase: STELLAR_NETWORK.passphrase,
+      address,
+    });
+    const response = await fetch(`${STELLAR_NETWORK.horizonUrl}/transactions`, {
+      method: "POST",
+      headers: {
+        Accept: "application/json",
+        "Content-Type": "application/x-www-form-urlencoded",
+      },
+      body: `tx=${encodeURIComponent(signedTxXdr)}`,
+    });
+    const body = (await response.json()) as { hash?: string; title?: string; detail?: string };
+    if (!response.ok) {
+      throw new Error(body.detail || body.title || "Horizon rejected the Circle USDC trustline.");
+    }
+    return body.hash ?? "";
+  } catch (error) {
+    throw walletError(error, "The connected wallet");
+  }
+}
+
 export async function disconnectStellarWallet() {
   if (!ready) return;
   await StellarWalletsKit.disconnect();

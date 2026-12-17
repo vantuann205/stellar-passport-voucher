@@ -179,6 +179,31 @@ export async function accountActivity(publicKey: string) {
   };
 }
 
+function accountHasUsdcTrust(account: Horizon.AccountResponse) {
+  return account.balances.some(
+    (item) => "asset_code" in item && item.asset_code === USDC_CODE && item.asset_issuer === USDC_ISSUER,
+  );
+}
+
+export async function hasUsdcTrustline(publicKey: string, wait = false) {
+  const account = wait ? await loadAccount(publicKey) : await peekAccount(publicKey);
+  if (!account) return false;
+  return accountHasUsdcTrust(account);
+}
+
+export async function buildUsdcTrustXdr(publicKey: string) {
+  const account = await loadAccount(publicKey);
+  if (accountHasUsdcTrust(account)) return null;
+  return new TransactionBuilder(account, {
+    fee: BASE_FEE,
+    networkPassphrase: STELLAR_NETWORK.passphrase,
+  })
+    .addOperation(Operation.changeTrust({ asset: USDC_ASSET }))
+    .setTimeout(180)
+    .build()
+    .toXDR();
+}
+
 export async function trustUsdc(keypair: Keypair) {
   return submit(keypair, [Operation.changeTrust({ asset: USDC_ASSET })]);
 }

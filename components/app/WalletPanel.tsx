@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { createSmartWallet, unlockSmartWallet } from "@/lib/passkey";
 import { connectExternalWallet, connectWallet, disconnectWallet, dripFaucet, loadLiveState, loadState, rememberedWallet, subscribe, type DemoState } from "@/lib/store";
-import { connectStellarWallet, disconnectStellarWallet, listStellarWallets, type StellarWalletChoice } from "@/lib/stellar-wallet";
+import { connectStellarWallet, disconnectStellarWallet, listStellarWallets, signUsdcTrustline, type StellarWalletChoice } from "@/lib/stellar-wallet";
 import { AppLink } from "@/components/AppLink";
 import { Frame, PageTitle } from "./Frame";
 
@@ -121,7 +121,14 @@ export function WalletPanel() {
     setNote("");
     setPending(true);
     try {
-      const result = await dripFaucet();
+      let result = await dripFaucet();
+      if (!result.ok && result.needTrustline && result.xdr) {
+        setNote("Sign the Circle USDC trustline in the wallet. Then 10 testnet USDC is paid on-chain.");
+        const trustTx = await signUsdcTrustline(result.xdr, state.wallet.contractId);
+        if (trustTx) setLastTx(trustTx);
+        await new Promise((resolve) => setTimeout(resolve, 1200));
+        result = await dripFaucet();
+      }
       if (!result.ok) {
         setError(result.error);
         return;
@@ -236,7 +243,7 @@ export function WalletPanel() {
           {error && <p role="alert" className="mt-4 rounded-2xl bg-(--pink) px-4 py-3 font-bold">{error}</p>}
           <div className="mt-5 flex flex-wrap gap-3">
             <button type="button" onClick={onFaucet} disabled={pending} className="kt-btn rounded-full bg-(--tang) px-5 py-3 font-extrabold disabled:opacity-70">
-              {pending ? "Sending 10 USDC…" : "Get 10 testnet USDC"}
+              {pending ? "Waiting for the wallet…" : "Get 10 testnet USDC"}
             </button>
             <button type="button" onClick={onCopy} className="kt-btn rounded-full bg-(--paper) px-5 py-3 font-extrabold">
               Copy contract

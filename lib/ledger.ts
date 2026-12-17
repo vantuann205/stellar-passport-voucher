@@ -1,6 +1,6 @@
 import { sql } from "@/lib/db";
 import { Keypair } from "@stellar/stellar-sdk";
-import { USDC_CODE, USDC_ISSUER, accountActivity, fundWithFriendbot, payUsdc, readSacBalance, readUsdcBalance, readWalletSnapshot } from "@/lib/usdc";
+import { USDC_CODE, USDC_ISSUER, accountActivity, buildUsdcTrustXdr, fundWithFriendbot, hasUsdcTrustline, payUsdc, readSacBalance, readUsdcBalance, readWalletSnapshot } from "@/lib/usdc";
 import { fundPlatformUsdc, platformKey } from "@/lib/platform";
 import { reflectorQuotes, type OracleQuote } from "@/lib/reflector";
 import { deployAndFundEscrow, escrowBalance, releaseEscrow } from "@/lib/trustless";
@@ -490,7 +490,7 @@ export async function redeemRecord(contractId: string, voucherId: string) {
 
 const FAUCET_USDC = 10;
 
-export async function dripFaucet(contractId: string) {
+export async function dripFaucet(contractId: string, mode: "gate" | "pay" = "pay") {
   const drip = money(FAUCET_USDC);
   const rows = await sql()`
     SELECT mode, contract_id
@@ -501,31 +501,36 @@ export async function dripFaucet(contractId: string) {
   if (!rows[0]) throw new Error("wallet_required");
   if (contractId.startsWith("G")) {
     const xlmTx = await fundWithFriendbot(contractId);
+    const trusted = await hasUsdcTrustline(contractId, true);
+    if (!trusted) {
+      const xdr = await buildUsdcTrustXdr(contractId);
+      if (xdr) {
+        return {
+          needTrustline: true as const,
+          xdr,
+          xlm: true,
+          txHash: xlmTx,
+          error: "This Stellar account needs a Circle USDC trustline. Sign it in the wallet, then the faucet can pay.",
+        };
+      }
+    }
     const held = num(await readUsdcBalance(contractId, true).catch(() => "0"));
     if (held >= FAUCET_USDC) {
       return { xlm: true, usdc: held, txHash: xlmTx, note: `This account already has ${held} testnet USDC.` };
     }
+    if (mode === "gate") return { ready: true as const, xlm: true, txHash: xlmTx };
     await fundPlatformUsdc(FAUCET_USDC + 1);
-    try {
-      const txHash = await payUsdc(platformKey(), contractId, drip);
-      memoClear(`usdc:${contractId}`);
-      memoClear(`chain:${contractId}`);
-      return { xlm: true, usdc: FAUCET_USDC, txHash, note: `${FAUCET_USDC} testnet USDC paid on-chain into this account.` };
-    } catch (error) {
-      const reason = error instanceof Error ? error.message : "USDC payment failed.";
-      return {
-        xlm: true,
-        usdc: held,
-        txHash: xlmTx,
-        note: `XLM landed on-chain. USDC needs a Circle USDC trustline first. ${reason}`,
-      };
-    }
+    const txHash = await payUsdc(platformKey(), contractId, drip);
+    memoClear(`usdc:${contractId}`);
+    memoClear(`chain:${contractId}`);
+    return { xlm: true, usdc: FAUCET_USDC, txHash, note: `${FAUCET_USDC} testnet USDC paid on-chain into this account.` };
   }
   if (!contractId.startsWith("C")) throw new Error("wallet_required");
   const held = num(await readSacBalance(contractId).catch(() => "0"));
   if (held >= FAUCET_USDC) {
     return { xlm: false, usdc: held, txHash: "", note: `This Passkey wallet already has ${held} testnet USDC.` };
   }
+  if (mode === "gate") return { ready: true as const, xlm: false, txHash: "" };
   await fundPlatformUsdc(FAUCET_USDC + 1);
   const txHash = await payUsdc(platformKey(), contractId, drip);
   memoClear(`usdc:${contractId}`);
