@@ -40,12 +40,39 @@ function isMetaMaskWallet() {
 
 type EthereumProvider = {
   request: (args: { method: string; params?: unknown }) => Promise<unknown>;
+  isMetaMask?: boolean;
+  isAvalanche?: boolean;
+  isCoreWallet?: boolean;
+  providers?: EthereumProvider[];
 };
 
+function isMetaMaskInjected(provider: EthereumProvider) {
+  if (!provider.isMetaMask) return false;
+  if (provider.isAvalanche || provider.isCoreWallet) return false;
+  return true;
+}
+
 function metamaskProvider() {
+  const announced: Array<{ rdns?: string; provider: EthereumProvider }> = [];
+  const onAnnounce = (event: Event) => {
+    const detail = (event as CustomEvent).detail as { info?: { rdns?: string }; provider?: EthereumProvider };
+    if (detail?.provider) announced.push({ rdns: detail.info?.rdns, provider: detail.provider });
+  };
+  window.addEventListener("eip6963:announceProvider", onAnnounce);
+  window.dispatchEvent(new Event("eip6963:requestProvider"));
+  window.removeEventListener("eip6963:announceProvider", onAnnounce);
+  const byRdns = announced.find((item) => item.rdns === "io.metamask" || item.rdns === "io.metamask.flask");
+  if (byRdns) return byRdns.provider;
+
   const ethereum = (window as Window & { ethereum?: EthereumProvider }).ethereum;
-  if (!ethereum) throw new Error("Install MetaMask, unlock it, then tap MetaMask again.");
-  return ethereum;
+  const list = [...(ethereum?.providers ?? []), ...(ethereum ? [ethereum] : [])];
+  const metamask = list.find(isMetaMaskInjected);
+  if (metamask) return metamask;
+
+  if (ethereum) {
+    throw new Error("Another wallet (Core) is handling connect instead of MetaMask. Disable Core Wallet or set MetaMask as the default Ethereum provider, unlock MetaMask on Ethereum Mainnet, then tap MetaMask again.");
+  }
+  throw new Error("Install MetaMask, unlock it, then tap MetaMask again.");
 }
 
 async function wakeMetamask() {
