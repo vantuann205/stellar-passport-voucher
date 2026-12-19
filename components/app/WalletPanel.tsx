@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { createSmartWallet, unlockSmartWallet } from "@/lib/passkey";
+import { createSmartWallet, passkeyFailure, unlockSmartWallet } from "@/lib/passkey";
 import { connectExternalWallet, connectWallet, disconnectWallet, dripFaucet, loadLiveState, loadState, rememberedWallet, subscribe, type DemoState } from "@/lib/store";
 import { connectStellarWallet, disconnectStellarWallet, listStellarWallets, signUsdcTrustline, type StellarWalletChoice } from "@/lib/stellar-wallet";
 import { AppLink } from "@/components/AppLink";
@@ -71,7 +71,7 @@ export function WalletPanel() {
       await connectWallet(session);
       setNote("Smart wallet deployed on Stellar testnet. This passkey can authorize claim and redeem.");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "The passkey prompt failed.");
+      setError(passkeyFailure(err).message);
     } finally {
       setPending(false);
     }
@@ -163,7 +163,7 @@ export function WalletPanel() {
       await unlockSmartWallet(state.wallet.credentialId, state.wallet.contractId);
       setNote("Passkey confirmed for this smart wallet.");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "The passkey prompt failed.");
+      setError(passkeyFailure(err).message);
     } finally {
       setPending(false);
     }

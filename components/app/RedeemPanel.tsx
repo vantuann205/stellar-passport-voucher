@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { unlockSmartWallet } from "@/lib/passkey";
+import { passkeyFailure, unlockSmartWallet } from "@/lib/passkey";
 import { signWalletAction } from "@/lib/stellar-wallet";
 import { loadCampaigns, loadState, redeemVoucher, subscribe, type DemoState } from "@/lib/store";
 import { AppLink } from "@/components/AppLink";
@@ -44,7 +44,7 @@ export function RedeemPanel() {
       setNote(`${result.amount} USDC paid on-chain into this wallet.`);
       if (result.txHash) setLastTx(result.txHash);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "The passkey prompt failed.");
+      setError(passkeyFailure(err).message);
     } finally {
       setPendingId(null);
     }

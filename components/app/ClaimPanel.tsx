@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { unlockSmartWallet } from "@/lib/passkey";
+import { passkeyFailure, unlockSmartWallet } from "@/lib/passkey";
 import { signWalletAction } from "@/lib/stellar-wallet";
 import { claimVoucher, loadCampaigns, loadLiveState, loadState, subscribe, type DemoState } from "@/lib/store";
 import { AppLink } from "@/components/AppLink";
@@ -52,7 +52,7 @@ export function ClaimPanel({ campaignId }: { campaignId: string }) {
       if (!result.ok) setError(result.error);
       else setMessage("Voucher claimed. Escrow stays locked until redeem.");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "The passkey prompt failed.");
+      setError(passkeyFailure(err).message);
     } finally {
       setPending(false);
     }

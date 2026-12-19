@@ -28,6 +28,47 @@ function passkeyKit() {
   return kit;
 }
 
+function describePasskeyError(error: unknown) {
+  const parts: string[] = [];
+  let current: unknown = error;
+  for (let i = 0; i < 4 && current; i += 1) {
+    if (current instanceof Error) {
+      parts.push(current.message);
+      current = current.cause;
+      continue;
+    }
+    if (typeof current === "object") {
+      try {
+        parts.push(JSON.stringify(current));
+      } catch {
+        parts.push(String(current));
+      }
+      break;
+    }
+    parts.push(String(current));
+    break;
+  }
+  return parts.filter(Boolean).join(" — ");
+}
+
+export function passkeyFailure(error: unknown) {
+  const text = describePasskeyError(error);
+  if (/did not match the provided type|cannot interpret .+ as ScVal/i.test(text)) {
+    return new Error(
+      "Windows Hello accepted the PIN, but the smart wallet could not be built (Stellar SDK mismatch). Refresh this page and tap Windows Hello again.",
+    );
+  }
+  if (/invalid domain|127\.0\.0\.1 is an invalid domain|not supported|notallowederror|securityerror/i.test(text)) {
+    return new Error(
+      "Windows Hello cannot use 127.0.0.1. Open https://perks.dpaii.id.vn/wallet (or http://localhost:4317), then tap Windows Hello and enter the PIN.",
+    );
+  }
+  if (/abort|cancel|not allowed/i.test(text)) {
+    return new Error("Windows Hello was cancelled. Tap Windows Hello again and enter the device PIN.");
+  }
+  return new Error(text || "The passkey prompt failed.");
+}
+
 async function rejected(response: Response) {
   const body = (await response.json()) as { error?: string; hash?: string };
   if (!response.ok) throw new Error(body.error || "The smart wallet was not deployed.");
@@ -36,38 +77,46 @@ async function rejected(response: Response) {
 
 export async function createSmartWallet(): Promise<DeployedWallet> {
   const account = passkeyKit();
-  const created = await account.createWallet("PassportPerks", "builder@passportperks.app", {
-    authenticatorSelection: {
-      authenticatorAttachment: "platform",
-      residentKey: "required",
-      userVerification: "preferred",
-    },
-  });
+  try {
+    const created = await account.createWallet("PassportPerks", "builder@passportperks.app", {
+      authenticatorSelection: {
+        authenticatorAttachment: "platform",
+        residentKey: "preferred",
+        userVerification: "required",
+      },
+    });
 
-  const submitted = await rejected(
-    await fetch("/api/wallets/deploy", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ signedTx: created.signedTx }),
-    }),
-  );
-  const creationTx = submitted.hash?.trim().toLowerCase() ?? "";
-  if (!/^[0-9a-f]{64}$/.test(creationTx)) throw new Error("The relayer did not return a transaction hash.");
+    const submitted = await rejected(
+      await fetch("/api/wallets/deploy", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ signedTx: created.signedTx }),
+      }),
+    );
+    const creationTx = submitted.hash?.trim().toLowerCase() ?? "";
+    if (!/^[0-9a-f]{64}$/.test(creationTx)) throw new Error("The relayer did not return a transaction hash.");
 
-  await account.confirmWalletCreation(created, creationTx);
-  return {
-    label: "Passkey wallet",
-    contractId: created.contractId,
-    credentialId: created.keyIdBase64,
-    creationTx,
-  };
+    await account.confirmWalletCreation(created, creationTx);
+    return {
+      label: "Passkey wallet",
+      contractId: created.contractId,
+      credentialId: created.keyIdBase64,
+      creationTx,
+    };
+  } catch (error) {
+    throw passkeyFailure(error);
+  }
 }
 
 export async function unlockSmartWallet(credentialId: string, contractId: string) {
   const account = passkeyKit();
-  const connected = await account.connectWallet({ keyId: credentialId });
-  if (connected.contractId !== contractId) {
-    throw new Error("This passkey belongs to a different smart wallet.");
+  try {
+    const connected = await account.connectWallet({ keyId: credentialId });
+    if (connected.contractId !== contractId) {
+      throw new Error("This passkey belongs to a different smart wallet.");
+    }
+    return connected.contractId;
+  } catch (error) {
+    throw passkeyFailure(error);
   }
-  return connected.contractId;
 }
