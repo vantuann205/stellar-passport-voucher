@@ -50,6 +50,7 @@ export function failParts(error: unknown) {
 }
 
 export function apiFail(error: unknown) {
+  console.error(error);
   const parts = failParts(error);
   return NextResponse.json({ error: parts.error }, { status: parts.status });
 }

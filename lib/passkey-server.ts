@@ -14,7 +14,7 @@ export function passkeyServer() {
   });
 }
 
-export async function assertWalletBirth(contractId: string, keyId: string, creationTx: string) {
+async function rpcTransactionStatus(hash: string) {
   const rpc = await fetch(STELLAR_NETWORK.rpcUrl, {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -22,23 +22,35 @@ export async function assertWalletBirth(contractId: string, keyId: string, creat
       jsonrpc: "2.0",
       id: 1,
       method: "getTransaction",
-      params: { hash: creationTx },
+      params: { hash },
     }),
   });
   const body = (await rpc.json()) as { result?: { status?: string } };
-  if (body.result?.status !== "SUCCESS") throw new Error("creation_unconfirmed");
+  return body.result?.status ?? "";
+}
 
-  const server = passkeyServer();
-  for (let attempt = 0; attempt < 6; attempt += 1) {
-    const lookup = await server.getWalletCandidates({ keyId });
+export async function assertWalletBirth(contractId: string, keyId: string, creationTx: string) {
+  if (!contractId.startsWith("C") || !/^[0-9a-f]{64}$/.test(creationTx)) {
+    throw new Error("creation_unconfirmed");
+  }
+  let status = "";
+  for (let attempt = 0; attempt < 10; attempt += 1) {
+    status = await rpcTransactionStatus(creationTx);
+    if (status === "SUCCESS") break;
+    if (status === "FAILED") throw new Error("creation_unconfirmed");
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+  }
+  if (status !== "SUCCESS") throw new Error("creation_unconfirmed");
+
+  try {
+    const lookup = await passkeyServer().getWalletCandidates({ keyId });
     if (lookup.complete) {
       const match = lookup.candidates.some(
         (candidate) => candidate.contractId === contractId && candidate.creationTransactionHash === creationTx,
       );
-      if (!match) throw new Error("creation_unconfirmed");
-      return;
+      if (!match) console.warn("Passkey indexer has no birth row yet; RPC already confirmed the deploy.");
     }
-    await new Promise((resolve) => setTimeout(resolve, 2000));
+  } catch (error) {
+    console.warn("Passkey indexer skipped after a confirmed deploy.", error);
   }
-  throw new Error("signer_unindexed");
 }

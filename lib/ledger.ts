@@ -75,6 +75,9 @@ const DB_ERRORS: Record<string, string> = {
   escrow_missing: "The campaign escrow is missing.",
   escrow_short: "The escrow account does not have enough USDC left.",
   release_busy: "That voucher is already being paid.",
+  creation_unconfirmed: "The passkey wallet deploy is not on Stellar testnet yet. Wait a few seconds, then tap Windows Hello again.",
+  signer_unindexed: "The passkey wallet is on-chain but the indexer is still catching up. Refresh the wallet page.",
+  RELAYER_API_KEY: "The passkey relayer is not configured on the server.",
 };
 
 export function ledgerError(error: unknown) {

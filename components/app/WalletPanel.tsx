@@ -69,7 +69,7 @@ export function WalletPanel() {
         usdc: 0,
       });
       await connectWallet(session);
-      setNote("Smart wallet deployed on Stellar testnet. This passkey can authorize claim and redeem.");
+      setNote("Smart wallet deployed on Stellar testnet. Windows Hello may ask for the PIN twice: once to create the passkey, once to sign the deploy.");
     } catch (err) {
       setError(passkeyFailure(err).message);
     } finally {
