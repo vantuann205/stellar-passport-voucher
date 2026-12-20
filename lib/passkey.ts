@@ -43,6 +43,10 @@ export async function listStoredPasskeys() {
   }
 }
 
+export async function forgetStoredPasskey(keyId: string) {
+  await passkeyStorage().delete(keyId);
+}
+
 export async function openStoredWallet(keyId: string): Promise<DeployedWallet> {
   try {
     const stored = await passkeyStorage().get(keyId);

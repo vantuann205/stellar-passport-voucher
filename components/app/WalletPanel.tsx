@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { createSmartWallet, listStoredPasskeys, openStoredWallet, passkeyFailure, unlockSmartWallet } from "@/lib/passkey";
+import { createSmartWallet, forgetStoredPasskey, listStoredPasskeys, openStoredWallet, passkeyFailure, unlockSmartWallet } from "@/lib/passkey";
 import type { StoredPasskey } from "passkey-kit";
 import { connectExternalWallet, connectWallet, disconnectWallet, dripFaucet, loadLiveState, loadState, rememberedWallet, subscribe, type DemoState } from "@/lib/store";
 import { connectStellarWallet, disconnectStellarWallet, listStellarWallets, signUsdcTrustline, type StellarWalletChoice } from "@/lib/stellar-wallet";
@@ -34,6 +34,7 @@ export function WalletPanel() {
   const [note, setNote] = useState("");
   const [choices, setChoices] = useState<StellarWalletChoice[]>([]);
   const [stored, setStored] = useState<StoredPasskey[]>([]);
+  const [helloOpen, setHelloOpen] = useState(false);
   const [lastTx, setLastTx] = useState("");
 
   useEffect(() => {
@@ -73,11 +74,22 @@ export function WalletPanel() {
       });
       await connectWallet(session);
       setStored(await listStoredPasskeys().catch(() => []));
-      setNote("New Soroban smart wallet is on Stellar testnet. This C address is new. Next time tap Open, not New Hello wallet.");
+      setHelloOpen(false);
+      setNote("New Soroban smart wallet is on Stellar testnet. Next time tap Windows Hello and pick this C address.");
     } catch (err) {
       setError(passkeyFailure(err).message);
     } finally {
       setPending(false);
+    }
+  }
+
+  async function onForgetStored(keyId: string) {
+    await forgetStoredPasskey(keyId);
+    const next = await listStoredPasskeys().catch(() => []);
+    setStored(next);
+    if (state.wallet?.credentialId === keyId) {
+      disconnectWallet();
+      paintWallet(null);
     }
   }
 
@@ -96,6 +108,7 @@ export function WalletPanel() {
         usdc: 0,
       });
       await connectWallet(session);
+      setHelloOpen(false);
       setNote("Same Hello wallet reopened. Claim and redeem ask for the PIN once.");
     } catch (err) {
       setError(passkeyFailure(err).message);
@@ -206,38 +219,20 @@ export function WalletPanel() {
       <PageTitle
         kicker="Wallets"
         title="Hello, or a wallet you already have."
-        body="Open an existing Hello wallet with one PIN. New Hello deploys a new Soroban contract and a new C address. Extension wallets reuse the G account you already have."
+        body="Tap Windows Hello to pick a saved smart wallet or deploy a new one. Extension wallets reuse the G account you already have."
       />
 
       {!ready ? (
         <div className="mt-8">
           {error && <p role="alert" className="mb-4 rounded-2xl bg-(--pink) px-4 py-3 font-bold">{error}</p>}
-          <p className="mb-4 max-w-2xl rounded-2xl bg-(--butter) px-4 py-3 font-bold">
-            {stored.length
-              ? "This browser already has a Hello smart wallet. Tap Open to reuse the same C address (PIN once). New Hello wallet deploys another contract (PIN twice, new address)."
-              : "Windows Hello deploys a new Soroban smart wallet on testnet. PIN twice: create the passkey, then sign the deploy. After that, Open reuses it. MetaMask does not deploy."}
-          </p>
           {pending && note && <p className="mb-4 rounded-2xl bg-(--mint) px-4 py-3 font-bold">{note}</p>}
           <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {stored.map((item) => (
-              <li key={item.keyId}>
-                <button type="button" onClick={() => onOpenStored(item.keyId)} disabled={pending} className="kt-sticker flex h-full w-full items-center gap-3 rounded-[24px] bg-(--mint) p-4 text-left disabled:opacity-70">
-                  <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl border-2 border-(--ink) bg-(--paper) text-lg font-black">Hi</span>
-                  <span>
-                    <span className="block text-lg font-black">{pending ? "Waiting for Hello…" : "Open Hello wallet"}</span>
-                    <span className="block break-all text-sm font-semibold opacity-70">
-                      {item.contractId.slice(0, 6)}…{item.contractId.slice(-4)} · PIN once
-                    </span>
-                  </span>
-                </button>
-              </li>
-            ))}
             <li>
-              <button type="button" onClick={onCreate} disabled={pending} className="kt-sticker flex h-full w-full items-center gap-3 rounded-[24px] bg-(--butter) p-4 text-left disabled:opacity-70">
-                <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl border-2 border-(--ink) bg-(--paper) text-lg font-black">+</span>
+              <button type="button" onClick={() => { setError(""); setHelloOpen(true); }} disabled={pending} className="kt-sticker flex h-full w-full items-center gap-3 rounded-[24px] bg-(--butter) p-4 text-left disabled:opacity-70">
+                <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl border-2 border-(--ink) bg-(--paper) text-lg font-black">Hi</span>
                 <span>
-                  <span className="block text-lg font-black">{pending ? "Waiting for Hello…" : "New Hello wallet"}</span>
-                  <span className="block text-sm font-semibold opacity-70">New C address · PIN twice</span>
+                  <span className="block text-lg font-black">Windows Hello</span>
+                  <span className="block text-sm font-semibold opacity-70">PIN, fingerprint, or Face ID</span>
                 </span>
               </button>
             </li>
@@ -250,6 +245,64 @@ export function WalletPanel() {
               </li>
             ))}
           </ul>
+          {helloOpen && (
+            <div
+              className="fixed inset-0 z-50 grid place-items-center bg-(--ink)/40 px-4"
+              onClick={() => { if (!pending) setHelloOpen(false); }}
+            >
+              <div
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="hello-wallet-title"
+                className="kt-sticker w-full max-w-md rounded-[28px] bg-white p-5"
+                onClick={(event) => event.stopPropagation()}
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <p id="hello-wallet-title" className="text-xl font-black">Hello wallets</p>
+                    <p className="mt-1 text-sm font-semibold opacity-70">
+                      Pick a saved C address (PIN once). X removes it from this browser, not from Stellar. New deploys another contract (PIN twice).
+                    </p>
+                  </div>
+                  <button type="button" className="grid h-9 w-9 shrink-0 place-items-center rounded-full border-2 border-(--ink) text-lg font-black" onClick={() => setHelloOpen(false)} disabled={pending} aria-label="Close">
+                    ×
+                  </button>
+                </div>
+                {error && <p role="alert" className="mt-3 rounded-2xl bg-(--pink) px-3 py-2 text-sm font-bold">{error}</p>}
+                {pending && note && <p className="mt-3 rounded-2xl bg-(--mint) px-3 py-2 text-sm font-bold">{note}</p>}
+                <ul className="mt-4 grid gap-2">
+                  {stored.map((item) => (
+                    <li key={item.keyId} className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => onOpenStored(item.keyId)}
+                        disabled={pending}
+                        className="kt-sticker min-w-0 flex-1 rounded-2xl bg-(--mint) px-3 py-3 text-left disabled:opacity-70"
+                      >
+                        <span className="block font-black">Open {item.contractId.slice(0, 6)}…{item.contractId.slice(-4)}</span>
+                        <span className="block text-xs font-semibold opacity-70">Same contract · PIN once</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="grid h-10 w-10 shrink-0 place-items-center rounded-full border-2 border-(--ink) text-lg font-black"
+                        onClick={() => void onForgetStored(item.keyId)}
+                        disabled={pending}
+                        aria-label={`Remove ${item.contractId.slice(0, 6)}`}
+                      >
+                        ×
+                      </button>
+                    </li>
+                  ))}
+                  <li>
+                    <button type="button" onClick={() => void onCreate()} disabled={pending} className="kt-sticker w-full rounded-2xl bg-(--butter) px-3 py-3 text-left disabled:opacity-70">
+                      <span className="block font-black">{pending ? "Waiting for Hello…" : "New Hello wallet"}</span>
+                      <span className="block text-xs font-semibold opacity-70">New C address · PIN twice</span>
+                    </button>
+                  </li>
+                </ul>
+              </div>
+            </div>
+          )}
         </div>
       ) : (
         <section className="kt-sticker mt-8 max-w-2xl rounded-[28px] bg-white p-6">
