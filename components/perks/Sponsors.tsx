@@ -10,16 +10,16 @@ const CARDS = [
     tint: "var(--tang)",
     line: "Payments and remittances track.",
     detail:
-      "Vouchers for builders who already have a Stellar Passport. A project funds the drop, Passport decides who can claim, and the payout waits in escrow until redeem.",
+      "A project funds the drop, an on-chain score decides who can claim, and USDC waits in Trustless Work until redeem. Stellar Passport stamps are the next gate, not this demo.",
   },
   {
     id: "passport",
     name: "Stellar Passport",
     role: "Eligibility",
     tint: "var(--butter)",
-    line: "Score, badges, GitHub.",
+    line: "Next: stamps and points.",
     detail:
-      "A claim checks Passport points, a hackathon badge, and a verified GitHub profile. A fresh wallet with no history stays outside the drop.",
+      "Today a claim checks Horizon activity (or a fixed Passkey score). Next we read Stellar Passport stamps and points. A fresh G account with no history stays outside a high gate.",
   },
   {
     id: "passkey",

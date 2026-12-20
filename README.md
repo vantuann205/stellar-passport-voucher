@@ -1,17 +1,18 @@
 # PassportPerks
 
-Nền tảng voucher on-chain cho builder đã được xác minh trên **Stellar Passport**. Dự án phát hành chiến dịch, khóa ngân sách trong ký quỹ kiểu **Trustless Work**, và builder nhận hoặc đổi voucher bằng **Passkey Kit** (vân tay, Face ID hoặc PIN) mà không cần ví extension hay seed phrase.
+Hackathon demo: dự án khóa USDC testnet trong escrow **Trustless Work**, builder đủ **điểm on-chain** thì claim voucher, redeem thì USDC vào ví. Ký bằng **Passkey Kit** (Windows Hello) hoặc ví Stellar (MetaMask Snap, Freighter, …).
 
-Ví là smart wallet Soroban trên testnet, triển khai bằng Passkey Kit. Chiến dịch, voucher và số dư giải ngân nằm trong Neon.
+**Stellar Passport API chưa gắn.** Điểm hiện tại là proxy từ Horizon (payment, trustline USDC, XLM). Hướng tiếp theo: đọc stamp/points Passport thật rồi mới mở cổng claim.
+
+Ví Passkey là smart wallet Soroban trên testnet. Chiến dịch, phiếu voucher và lịch sử giải ngân nằm trong Neon; ngân sách USDC nằm on-chain trong escrow.
 
 ## Cách dùng
 
 1. Mở trang chủ để xem luồng khóa ngân sách và giải ngân.
 2. **Create passkey wallet** để Passkey Kit triển khai smart wallet Soroban trên testnet. Windows Hello hỏi PIN nếu máy không có vân tay hay Face ID. Không có ví demo thay thế.
-3. Vào **Campaigns**. Soroban Sprint và Horizon Drop đủ điều kiện với hồ sơ demo (72 điểm, GitHub đã xác minh, badge Hackathon builder). Meridian cần 80 điểm nên sẽ bị từ chối.
-4. Bấm **Preview a fresh wallet** trên trang claim để xem ví mới (12 điểm) bị chặn.
-5. **Redeem** đánh dấu voucher đã dùng và cộng USDC vào ví. Bấm lần nữa sẽ bị từ chối.
-6. **Fund a campaign** để tự đặt điều kiện và xem khoản ký quỹ = giá trị × số lượng.
+3. Vào **Campaigns**. Cổng mặc định 20+. Ví `G…` lấy điểm Horizon (0–100). Ví Passkey `C…` đang được gán 45.
+4. **Claim** ký ví; escrow vẫn khóa. **Redeem** mở milestone Trustless Work rồi trả USDC vào đúng ví đã claim.
+5. **Fund a campaign** khóa `giá × số suất` USDC vào escrow (ví platform, không lấy USDC từ MetaMask của bạn).
 
 ## Chạy local
 
@@ -47,4 +48,7 @@ lib/store.ts             chiến dịch, voucher, escrow trên trình duyệt
 
 ## Giới hạn demo
 
-Ví được Passkey Kit triển khai trên Stellar testnet. Mã hợp đồng là địa chỉ Soroban thật, ký bằng passkey của máy. Trustless Work vẫn chưa giữ USDC on-chain; ngân sách chiến dịch nằm trong Neon.
+- Testnet only.
+- Điểm không phải Stellar Passport: `G…` = 25 + tuổi (≥1 ngày, đang dùng `last_modified_time`) + payment + trustline USDC + XLM ≥ 2. Passkey `C…` = 45 cố định.
+- GitHub / badge trên landing là hướng sản phẩm, **chưa kiểm tra lúc claim**.
+- Trustless Work **có** khóa và release USDC on-chain. Phiếu voucher là hàng Neon, không phải NFT.

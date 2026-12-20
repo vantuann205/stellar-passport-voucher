@@ -105,8 +105,8 @@ export function Hero() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.8, ease: EASE_OUT, delay: 0.7 }}
           >
-            Reward real Stellar builders. Passport score, hackathon badges, and a verified GitHub profile unlock the voucher.
-            Trustless Work holds the budget. A passkey signs the claim.
+            Reward Stellar builders. This demo gates claims on Horizon activity (payments, USDC trustline, XLM), not the Stellar Passport API yet.
+            Trustless Work holds the budget. A passkey or Stellar wallet signs the claim.
           </motion.p>
 
           <motion.div
