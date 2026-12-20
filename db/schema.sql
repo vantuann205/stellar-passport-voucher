@@ -27,6 +27,7 @@ CREATE TABLE campaigns (
   asset_code text NOT NULL DEFAULT 'USDC',
   asset_issuer text NOT NULL,
   status text NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'closed')),
+  funder_contract_id text,
   created_at timestamptz NOT NULL DEFAULT now()
 );
 

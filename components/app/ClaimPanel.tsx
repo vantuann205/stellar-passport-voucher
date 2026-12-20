@@ -30,7 +30,8 @@ export function ClaimPanel({ campaignId }: { campaignId: string }) {
 
   const campaign = state?.campaigns.find((item) => item.id === campaignId);
   const passport = state?.passport ?? null;
-  const eligible = Boolean(campaign && passport && passport.score >= campaign.minScore);
+  const isFunder = Boolean(campaign?.funderWallet && state?.wallet?.contractId === campaign.funderWallet);
+  const eligible = Boolean(campaign && passport && !isFunder && passport.score >= campaign.minScore);
   const held = state?.vouchers.find((voucher) => voucher.campaignId === campaignId);
 
   async function onClaim() {
@@ -42,6 +43,10 @@ export function ClaimPanel({ campaignId }: { campaignId: string }) {
     const stellar = wallet?.mode === "stellar";
     if (!wallet || (!passkey && !stellar)) {
       setError("Connect Windows Hello or a Stellar wallet first.");
+      return;
+    }
+    if (isFunder) {
+      setError("The wallet that funded this drop cannot claim it.");
       return;
     }
     if (!eligible) {
@@ -104,7 +109,9 @@ export function ClaimPanel({ campaignId }: { campaignId: string }) {
                 <p className="mt-4 rounded-2xl bg-(--pink) px-4 py-3 font-bold">Connect Windows Hello or a Stellar wallet. Passkey Kit wallets use a deployed-contract score. G accounts are scored from Horizon.</p>
               )}
               <ul className="mt-4 space-y-2">
-                {eligible ? (
+                {isFunder ? (
+                  <li className="rounded-2xl bg-(--pink) px-4 py-3 font-bold">This wallet funded the drop, so it cannot claim a voucher.</li>
+                ) : eligible ? (
                   <li className="rounded-2xl bg-(--mint) px-4 py-3 font-extrabold">Eligible. This account can claim one voucher.</li>
                 ) : (
                   <li className="rounded-2xl bg-(--pink) px-4 py-3 font-bold">
@@ -124,7 +131,7 @@ export function ClaimPanel({ campaignId }: { campaignId: string }) {
                     {held.status === "redeemed" ? "Already used" : "Redeem this voucher"}
                   </AppLink>
                 ) : (
-                  <button type="button" onClick={onClaim} disabled={pending || !eligible} className="kt-btn rounded-full bg-(--tang) px-5 py-3 font-extrabold disabled:opacity-60">
+                  <button type="button" onClick={onClaim} disabled={pending || !eligible || isFunder} className="kt-btn rounded-full bg-(--tang) px-5 py-3 font-extrabold disabled:opacity-60">
                     {pending ? "Waiting for the wallet…" : "Claim voucher"}
                   </button>
                 )}

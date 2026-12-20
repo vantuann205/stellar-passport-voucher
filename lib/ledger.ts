@@ -24,6 +24,7 @@ export interface LedgerCampaign {
   locked: number;
   asset: "USDC";
   xlmUsd?: number;
+  funderWallet?: string;
 }
 
 export interface LedgerWallet {
@@ -70,6 +71,7 @@ const DB_ERRORS: Record<string, string> = {
   campaign_missing: "That campaign is not in the ledger.",
   campaign_closed: "This campaign is closed.",
   score_too_low: "This account's on-chain score is below the campaign gate.",
+  issuer_cannot_claim: "The wallet that funded this drop cannot claim it.",
   already_claimed: "This wallet already holds a voucher from that campaign.",
   sold_out: "Every voucher in this drop is already claimed.",
   voucher_missing: "That voucher is not in this wallet.",
@@ -132,6 +134,7 @@ function mapCampaign(row: Record<string, unknown>, locked: number): LedgerCampai
     locked,
     asset: "USDC",
     xlmUsd: typeof row.xlm_usd === "number" ? row.xlm_usd : undefined,
+    funderWallet: row.funder_contract_id ? String(row.funder_contract_id) : undefined,
   };
 }
 
@@ -170,6 +173,7 @@ const CAMPAIGN_SQL = `
     c.supply,
     e.account_id AS escrow_id,
     e.fund_tx,
+    c.funder_contract_id,
     COALESCE(v.claimed, 0) AS claimed,
     COALESCE(v.redeemed, 0) AS redeemed
   FROM campaigns c
@@ -374,9 +378,9 @@ async function saveFundedCampaign(draft: CampaignDraft, fundTx: string) {
       ),
       camp AS (
         INSERT INTO campaigns (
-          id, issuer_id, name, summary, min_score, voucher_value, supply, asset_code, asset_issuer
+          id, issuer_id, name, summary, min_score, voucher_value, supply, asset_code, asset_issuer, funder_contract_id
         )
-        SELECT ${draft.engagementId}, issuer.id, ${draft.name}, ${draft.summary}, ${draft.minScore}, ${draft.voucherValue}, ${draft.supply}, ${USDC_CODE}, ${USDC_ISSUER}
+        SELECT ${draft.engagementId}, issuer.id, ${draft.name}, ${draft.summary}, ${draft.minScore}, ${draft.voucherValue}, ${draft.supply}, ${USDC_CODE}, ${USDC_ISSUER}, ${draft.issuer}
         FROM issuer
         RETURNING id
       ),
@@ -411,6 +415,7 @@ async function saveFundedCampaign(draft: CampaignDraft, fundTx: string) {
     fundTx,
     locked: draft.budget,
     asset: "USDC" as const,
+    funderWallet: draft.issuer,
   };
 }
 
@@ -511,10 +516,11 @@ export async function claimRecord(contractId: string, campaignId: string) {
         has_trustline = EXCLUDED.has_trustline,
         observed_at = now()
   `;
-  const campaigns = await db`SELECT min_score, status, supply FROM campaigns WHERE id = ${campaignId} LIMIT 1`;
-  const campaign = campaigns[0] as { min_score: number; status: string; supply: number } | undefined;
+  const campaigns = await db`SELECT min_score, status, supply, funder_contract_id FROM campaigns WHERE id = ${campaignId} LIMIT 1`;
+  const campaign = campaigns[0] as { min_score: number; status: string; supply: number; funder_contract_id?: string } | undefined;
   if (!campaign) throw new Error("campaign_missing");
   if (campaign.status !== "open") throw new Error("campaign_closed");
+  if (campaign.funder_contract_id && campaign.funder_contract_id === contractId) throw new Error("issuer_cannot_claim");
   if (activity.score < campaign.min_score) throw new Error("score_too_low");
   const taken = await db`SELECT count(*) AS n FROM vouchers WHERE campaign_id = ${campaignId} AND status <> 'releasing'`;
   if (num((taken[0] as { n: number }).n) >= campaign.supply) throw new Error("sold_out");

@@ -72,6 +72,7 @@ export interface Campaign extends CampaignRules {
   locked: number;
   asset: "USDC";
   xlmUsd?: number;
+  funderWallet?: string;
 }
 
 
