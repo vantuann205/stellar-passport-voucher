@@ -272,19 +272,19 @@ export function WalletPanel() {
                 {pending && note && <p className="mt-3 rounded-2xl bg-(--mint) px-3 py-2 text-sm font-bold">{note}</p>}
                 <ul className="mt-4 grid gap-2">
                   {stored.map((item) => (
-                    <li key={item.keyId} className="flex items-center gap-2">
+                    <li key={item.keyId} className="kt-sticker flex w-full items-center gap-2 rounded-2xl bg-(--mint) px-3 py-2">
                       <button
                         type="button"
                         onClick={() => onOpenStored(item.keyId)}
                         disabled={pending}
-                        className="kt-sticker min-w-0 flex-1 rounded-2xl bg-(--mint) px-3 py-3 text-left disabled:opacity-70"
+                        className="min-w-0 flex-1 text-left disabled:opacity-70"
                       >
                         <span className="block font-black">Open {item.contractId.slice(0, 6)}…{item.contractId.slice(-4)}</span>
                         <span className="block text-xs font-semibold opacity-70">Same contract · PIN once</span>
                       </button>
                       <button
                         type="button"
-                        className="grid h-10 w-10 shrink-0 place-items-center rounded-full border-2 border-(--ink) text-lg font-black"
+                        className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-lg font-black"
                         onClick={() => void onForgetStored(item.keyId)}
                         disabled={pending}
                         aria-label={`Remove ${item.contractId.slice(0, 6)}`}
