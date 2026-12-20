@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { assertWallet, redeemRecord } from "@/lib/ledger";
 import { failParts, guardMutate } from "@/lib/http";
+import { edgeDrop } from "@/lib/edge-cache";
 
 export const maxDuration = 60;
 
@@ -16,6 +17,7 @@ export async function POST(request: Request) {
     }
     await assertWallet(contractId, signature ? { action: "redeem", subject: voucherId, signature } : undefined);
     const paid = await redeemRecord(contractId, voucherId);
+    await edgeDrop(request, "/api/campaigns");
     return NextResponse.json({ ok: true, amount: paid.amount, txHash: paid.txHash });
   } catch (error) {
     const parts = failParts(error);

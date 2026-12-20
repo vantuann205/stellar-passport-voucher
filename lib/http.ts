@@ -23,6 +23,7 @@ export function assertSameOrigin(request: Request) {
   if (host === "perks.dpaii.id.vn" || host === "www.perks.dpaii.id.vn") return;
   if (host.endsWith(".vercel.app") && host.includes("stellar-passport-voucher")) return;
   if (host.startsWith("localhost:") || host.startsWith("127.0.0.1:")) return;
+  if (host.endsWith(".workers.dev") && host.includes("passport-perks")) return;
   throw new Error("forbidden_origin");
 }
 
@@ -55,10 +56,12 @@ export function apiFail(error: unknown) {
   return NextResponse.json({ error: parts.error }, { status: parts.status });
 }
 
-export function jsonCached(body: unknown, seconds: number) {
+export function jsonCached(body: unknown, seconds: number, mode: "private" | "public" = "private") {
+  const control = `${mode}, max-age=${seconds}, s-maxage=${seconds}, stale-while-revalidate=${seconds * 8}`;
   return NextResponse.json(body, {
     headers: {
-      "cache-control": `private, max-age=${seconds}, stale-while-revalidate=${seconds * 4}`,
+      "cache-control": control,
+      "cdn-cache-control": mode === "public" ? `max-age=${seconds}, stale-while-revalidate=${seconds * 8}` : "no-store",
     },
   });
 }

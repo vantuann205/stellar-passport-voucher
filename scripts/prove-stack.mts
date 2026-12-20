@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { Keypair } from "@stellar/stellar-sdk";
 import { reflectorQuotes } from "../lib/reflector";
 import { fundWithFriendbot, readUsdcBalance, swapXlmForUsdc, trustUsdc } from "../lib/usdc";
-import { deployAndFundEscrow, escrowBalance, getEscrow, releaseEscrow } from "../lib/trustless";
+import { deployEscrow, escrowBalance, fundEscrowAsPlatform, getEscrow, releaseEscrow } from "../lib/trustless";
 import { platformKey } from "../lib/platform";
 
 const env = readFileSync(new URL("../.env.local", import.meta.url), "utf8");
@@ -33,7 +33,7 @@ const resolver = Keypair.random();
 await fundWithFriendbot(admin.publicKey());
 await fundWithFriendbot(resolver.publicKey());
 
-const escrow = await deployAndFundEscrow({
+const opened = await deployEscrow({
   engagementId: `pp-prove-${Date.now()}`,
   title: "PassportPerks prove",
   description: "Single-release Trustless Work escrow funded with testnet USDC.",
@@ -41,6 +41,8 @@ const escrow = await deployAndFundEscrow({
   receiver: platform.publicKey(),
   resolver: resolver.publicKey(),
 });
+const fundTx = await fundEscrowAsPlatform(opened.contractId, 0.5);
+const escrow = { ...opened, fundTx };
 console.log("escrow", escrow);
 const locked = await escrowBalance(escrow.contractId);
 console.log("locked", locked);

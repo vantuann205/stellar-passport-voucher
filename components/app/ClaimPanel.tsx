@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { passkeyFailure, unlockSmartWallet } from "@/lib/passkey";
 import { signWalletAction } from "@/lib/stellar-wallet";
-import { claimVoucher, loadCampaigns, loadLiveState, loadState, subscribe, type DemoState } from "@/lib/store";
+import { claimVoucher, loadCampaigns, loadLiveState, loadState, rememberedCampaigns, subscribe, type DemoState } from "@/lib/store";
 import { AppLink } from "@/components/AppLink";
 import { Frame, PageTitle } from "./Frame";
 
@@ -14,10 +14,21 @@ export function ClaimPanel({ campaignId }: { campaignId: string }) {
   const [error, setError] = useState("");
 
   useEffect(() => {
+    const empty: DemoState = { wallet: null, passport: null, campaigns: [], vouchers: [] };
+    const cached = rememberedCampaigns();
+    if (cached.length) setState({ ...empty, campaigns: cached });
     const refresh = () => {
-      Promise.all([loadLiveState().catch(() => loadState()), loadCampaigns()])
-        .then(([session, campaigns]) => setState({ ...session, campaigns }))
-        .catch(() => setState({ wallet: null, passport: null, campaigns: [], vouchers: [] }));
+      void loadCampaigns()
+        .then((campaigns) => setState((prev) => ({ ...(prev ?? empty), campaigns })))
+        .catch(() => undefined);
+      void loadState()
+        .then((session) => {
+          setState((prev) => ({ ...session, campaigns: prev?.campaigns?.length ? prev.campaigns : session.campaigns }));
+          void loadLiveState()
+            .then((live) => setState((prev) => ({ ...live, campaigns: prev?.campaigns?.length ? prev.campaigns : live.campaigns })))
+            .catch(() => undefined);
+        })
+        .catch(() => setState((prev) => prev ?? empty));
     };
     refresh();
     return subscribe(refresh);

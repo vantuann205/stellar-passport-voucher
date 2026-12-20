@@ -23,7 +23,7 @@ CREATE TABLE campaigns (
   summary text NOT NULL,
   min_score integer NOT NULL CHECK (min_score >= 0 AND min_score <= 100),
   voucher_value numeric(20,7) NOT NULL CHECK (voucher_value > 0),
-  supply integer NOT NULL CHECK (supply > 0 AND supply <= 20),
+  supply integer NOT NULL CHECK (supply > 0),
   asset_code text NOT NULL DEFAULT 'USDC',
   asset_issuer text NOT NULL,
   status text NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'closed')),

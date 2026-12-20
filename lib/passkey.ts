@@ -1,6 +1,6 @@
 "use client";
 
-import { PasskeyKit } from "passkey-kit";
+import { PasskeyKit, SACClient } from "passkey-kit";
 import { IndexedDBStorage } from "passkey-kit/storage";
 import { STELLAR_NETWORK } from "@/lib/network";
 
@@ -154,6 +154,33 @@ export async function unlockSmartWallet(credentialId: string, contractId: string
       throw new Error("This passkey belongs to a different smart wallet.");
     }
     return connected.contractId;
+  } catch (error) {
+    throw passkeyFailure(error);
+  }
+}
+
+export async function transferUsdcFromPasskey(credentialId: string, from: string, to: string, amount: number) {
+  const account = passkeyKit();
+  try {
+    await account.connectWallet({ keyId: credentialId });
+    const sac = new SACClient({
+      networkPassphrase: STELLAR_NETWORK.passphrase,
+      rpcUrl: STELLAR_NETWORK.rpcUrl,
+    }).getSACClient(STELLAR_NETWORK.usdcSac);
+    const txn = await sac.transfer({
+      from,
+      to,
+      amount: BigInt(Math.round(amount * 10_000_000)),
+    });
+    const signed = await account.sign(txn);
+    const submitted = await rejected(
+      await fetch("/api/wallets/deploy", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ signedTx: signed.toXDR() }),
+      }),
+    );
+    return submitted.hash ?? "";
   } catch (error) {
     throw passkeyFailure(error);
   }

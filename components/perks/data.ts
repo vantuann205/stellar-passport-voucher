@@ -194,7 +194,7 @@ export const PLANS = [
 export const FAQS = [
   {
     q: "Is the reward already funded?",
-    a: "Yes. Publishing reads Reflector, swaps testnet XLM for USDC, and deploys a Trustless Work escrow. Redeem releases that USDC and pays the wallet that claimed — a G account on Horizon, or a Passkey Kit contract through the USDC SAC.",
+    a: "Yes. Publishing deploys a Trustless Work escrow and locks USDC from the issuer wallet that is connected. If that wallet does not hold the full budget, the drop is not created. Redeem releases that USDC and pays the wallet that claimed.",
   },
   {
     q: "Who can claim?",

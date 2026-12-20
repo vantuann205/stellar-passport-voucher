@@ -12,7 +12,7 @@ Ví Passkey là smart wallet Soroban trên testnet. Chiến dịch, phiếu vouc
 2. **Create passkey wallet** để Passkey Kit triển khai smart wallet Soroban trên testnet. Windows Hello hỏi PIN nếu máy không có vân tay hay Face ID. Không có ví demo thay thế.
 3. Vào **Campaigns**. Cổng mặc định 20+. Ví `G…` lấy điểm Horizon (0–100). Ví Passkey `C…` đang được gán 45.
 4. **Claim** ký ví; escrow vẫn khóa. **Redeem** mở milestone Trustless Work rồi trả USDC vào đúng ví đã claim.
-5. **Fund a campaign** khóa `giá × số suất` USDC vào escrow (ví platform, không lấy USDC từ MetaMask của bạn).
+5. **Fund a campaign** khóa `giá × số suất` USDC từ ví đang connect vào escrow Trustless Work. Ví không đủ USDC thì drop không được tạo.
 
 ## Chạy local
 

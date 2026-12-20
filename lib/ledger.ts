@@ -1,9 +1,10 @@
 import { sql } from "@/lib/db";
 import { Keypair } from "@stellar/stellar-sdk";
 import { USDC_CODE, USDC_ISSUER, accountActivity, buildUsdcTrustXdr, fundWithFriendbot, hasUsdcTrustline, payUsdc, readSacBalance, readUsdcBalance, readWalletSnapshot } from "@/lib/usdc";
-import { fundPlatformUsdc, platformKey } from "@/lib/platform";
+import { ensurePlatform, fundPlatformUsdc, platformKey } from "@/lib/platform";
 import { reflectorQuotes, type OracleQuote } from "@/lib/reflector";
-import { deployAndFundEscrow, escrowBalance, releaseEscrow } from "@/lib/trustless";
+import { deployEscrow, escrowBalance, fundEscrowAsPlatform, fundEscrowXdr, releaseEscrow, sendSignedXdr } from "@/lib/trustless";
+import { openDraft, sealDraft, type CampaignDraft } from "@/lib/draft";
 import { memo, memoClear, memoPeek } from "@/lib/memo";
 
 export interface LedgerCampaign {
@@ -63,6 +64,7 @@ export interface LedgerSession {
 
 const DB_ERRORS: Record<string, string> = {
   wallet_required: "Connect a Stellar wallet before this action.",
+  not_enough_usdc: "This wallet does not have enough USDC to lock that drop.",
   signature_rejected: "The wallet signature did not match this account.",
   passkey_required: "Unlock the Passkey Kit smart wallet before this action.",
   campaign_missing: "That campaign is not in the ledger.",
@@ -82,6 +84,10 @@ const DB_ERRORS: Record<string, string> = {
 
 export function ledgerError(error: unknown) {
   const text = error instanceof Error ? error.message : String(error);
+  if (text.startsWith("not_enough_usdc:")) {
+    const parts = text.split(":");
+    return `This wallet has ${parts[1]} USDC. Locking this drop needs ${parts[2]} USDC.`;
+  }
   for (const [code, message] of Object.entries(DB_ERRORS)) {
     if (text.includes(code)) return message;
   }
@@ -164,11 +170,19 @@ const CAMPAIGN_SQL = `
     c.supply,
     e.account_id AS escrow_id,
     e.fund_tx,
-    (SELECT count(*) FROM vouchers v WHERE v.campaign_id = c.id AND v.status <> 'releasing') AS claimed,
-    (SELECT count(*) FROM vouchers v WHERE v.campaign_id = c.id AND v.status = 'redeemed') AS redeemed
+    COALESCE(v.claimed, 0) AS claimed,
+    COALESCE(v.redeemed, 0) AS redeemed
   FROM campaigns c
   JOIN issuers i ON i.id = c.issuer_id
   JOIN escrows e ON e.campaign_id = c.id
+  LEFT JOIN (
+    SELECT
+      campaign_id,
+      count(*) FILTER (WHERE status <> 'releasing') AS claimed,
+      count(*) FILTER (WHERE status = 'redeemed') AS redeemed
+    FROM vouchers
+    GROUP BY campaign_id
+  ) v ON v.campaign_id = c.id
 `;
 
 async function lockedBalance(accountId: string, fallback: number) {
@@ -187,8 +201,8 @@ function remainingLocked(row: Record<string, unknown>) {
 }
 
 export async function listCampaigns(opts?: { live?: boolean }) {
-  const live = opts?.live !== false;
-  const rows = await memo("campaigns:sql", 8_000, () => sql().query(`${CAMPAIGN_SQL} ORDER BY c.created_at DESC`));
+  const live = opts?.live === true;
+  const rows = await memo("campaigns:sql", 20_000, () => sql().query(`${CAMPAIGN_SQL} ORDER BY c.created_at DESC`));
   const quotes = live
     ? await reflectorQuotes().catch(() => null)
     : memoPeek<{ xlm: OracleQuote }>("reflector:quotes") ?? null;
@@ -247,22 +261,23 @@ export async function getSession(contractId: string | null, live = false): Promi
     return { wallet: null, passport: null, campaigns: [], vouchers: [] };
   }
 
-  const wallets = await db`SELECT label, mode, contract_id, credential_id, creation_tx, network FROM wallets WHERE contract_id = ${contractId} LIMIT 1`;
+  const [wallets, vouchers, scored] = await Promise.all([
+    db`SELECT label, mode, contract_id, credential_id, creation_tx, network FROM wallets WHERE contract_id = ${contractId} LIMIT 1`,
+    db`
+      SELECT id, campaign_id, status, claimed_at, redeemed_at, release_tx
+      FROM vouchers
+      WHERE wallet_id = (SELECT id FROM wallets WHERE contract_id = ${contractId})
+      ORDER BY claimed_at DESC
+    `,
+    db`
+      SELECT score, payments, age_days, has_trustline
+      FROM passport_scores
+      WHERE wallet_id = (SELECT id FROM wallets WHERE contract_id = ${contractId})
+      LIMIT 1
+    `,
+  ]);
   const row = wallets[0] as Record<string, unknown> | undefined;
   if (!row) return { wallet: null, passport: null, campaigns: [], vouchers: [] };
-
-  const vouchers = await db`
-    SELECT id, campaign_id, status, claimed_at, redeemed_at, release_tx
-    FROM vouchers
-    WHERE wallet_id = (SELECT id FROM wallets WHERE contract_id = ${contractId})
-    ORDER BY claimed_at DESC
-  `;
-  const scored = await db`
-    SELECT score, payments, age_days, has_trustline
-    FROM passport_scores
-    WHERE wallet_id = (SELECT id FROM wallets WHERE contract_id = ${contractId})
-    LIMIT 1
-  `;
   const snap = scored[0] as
     | { score: number; payments: number; age_days: number; has_trustline: boolean }
     | undefined;
@@ -312,7 +327,7 @@ export async function upsertWallet(input: {
 
 export async function assertWallet(
   contractId: string,
-  proof?: { action: "claim" | "redeem"; subject: string; signature: string },
+  proof?: { action: "claim" | "redeem" | "fund"; subject: string; signature: string },
 ) {
   const rows = await sql()`
     SELECT mode, credential_id, creation_tx
@@ -323,6 +338,7 @@ export async function assertWallet(
   const row = rows[0] as Record<string, unknown> | undefined;
   if (!row) throw new Error("wallet_required");
   if (row.mode === "passkey" && row.credential_id && row.creation_tx) return;
+  if (row.mode === "stellar" && proof?.action === "fund") return;
   if (row.mode === "stellar" && proof?.signature) {
     const { verifyStellarSignature, walletActionMessage } = await import("@/lib/verify-stellar-signature");
     const message = walletActionMessage(proof.action, proof.subject, contractId);
@@ -341,34 +357,18 @@ function slug(value: string) {
   return `${base || "campaign"}-${Math.random().toString(36).slice(2, 6)}`;
 }
 
-export async function createCampaignRecord(input: {
-  project: string;
-  name: string;
-  summary: string;
-  minScore: number;
-  voucherValue: number;
-  supply: number;
-}) {
-  const budget = Math.round(input.voucherValue * input.supply * 1e7) / 1e7;
-  const quotes = await reflectorQuotes();
-  await fundPlatformUsdc(Math.max(budget + 0.2, 0.7));
-  const receiver = platformKey().publicKey();
-  const resolver = Keypair.random();
-  await fundWithFriendbot(resolver.publicKey()).catch(() => undefined);
-  const id = slug(input.name);
-  const opened = await deployAndFundEscrow({
-    engagementId: id,
-    title: input.name,
-    description: `${input.summary} Reflector XLM/USD ${quotes.xlm.usd.toFixed(6)} at ${quotes.xlm.timestamp}.`,
-    amount: budget,
-    receiver,
-    resolver: resolver.publicKey(),
-  });
+async function issuerUsdc(contractId: string) {
+  if (contractId.startsWith("C")) return num(await readSacBalance(contractId).catch(() => "0"));
+  if (contractId.startsWith("G")) return num(await readUsdcBalance(contractId).catch(() => "0"));
+  return 0;
+}
+
+async function saveFundedCampaign(draft: CampaignDraft, fundTx: string) {
   try {
     await sql()`
       WITH issuer AS (
         INSERT INTO issuers (name)
-        VALUES (${input.project})
+        VALUES (${draft.project})
         ON CONFLICT (name) DO UPDATE SET name = EXCLUDED.name
         RETURNING id
       ),
@@ -376,29 +376,119 @@ export async function createCampaignRecord(input: {
         INSERT INTO campaigns (
           id, issuer_id, name, summary, min_score, voucher_value, supply, asset_code, asset_issuer
         )
-        SELECT ${id}, issuer.id, ${input.name}, ${input.summary}, ${input.minScore}, ${input.voucherValue}, ${input.supply}, ${USDC_CODE}, ${USDC_ISSUER}
+        SELECT ${draft.engagementId}, issuer.id, ${draft.name}, ${draft.summary}, ${draft.minScore}, ${draft.voucherValue}, ${draft.supply}, ${USDC_CODE}, ${USDC_ISSUER}
         FROM issuer
         RETURNING id
       ),
       esc AS (
         INSERT INTO escrows (campaign_id, account_id, fund_tx, deposited)
-        SELECT camp.id, ${opened.contractId}, ${opened.fundTx || opened.deployTx || opened.contractId}, ${budget}
+        SELECT camp.id, ${draft.escrowId}, ${fundTx || draft.escrowId}, ${draft.budget}
         FROM camp
         RETURNING id
       )
       INSERT INTO escrow_roles (escrow_id, receiver, resolver)
-      SELECT esc.id, ${receiver}, ${resolver.publicKey()}
+      SELECT esc.id, ${draft.receiver}, ${draft.resolver}
       FROM esc
     `;
   } catch (error) {
-    throw new Error(`The Trustless Work escrow is ${opened.contractId} but the ledger did not save the campaign. ${error instanceof Error ? error.message : ""}`);
+    throw new Error(`The Trustless Work escrow is ${draft.escrowId} but the ledger did not save the campaign. ${error instanceof Error ? error.message : ""}`);
   }
-  const campaigns = await listCampaigns();
-  const campaign = campaigns.find((item) => item.id === id);
-  if (!campaign) throw new Error("campaign_missing");
   memoClear("locked:");
   memoClear("campaigns:");
-  return campaign;
+  return {
+    id: draft.engagementId,
+    project: draft.project,
+    name: draft.name,
+    summary: draft.summary,
+    minScore: draft.minScore,
+    requiresGithub: false,
+    requiresBadge: null,
+    voucherValue: draft.voucherValue,
+    supply: draft.supply,
+    claimed: 0,
+    redeemed: 0,
+    escrowId: draft.escrowId,
+    fundTx,
+    locked: draft.budget,
+    asset: "USDC" as const,
+  };
+}
+
+export async function startCampaignRecord(input: {
+  project: string;
+  name: string;
+  summary: string;
+  minScore: number;
+  voucherValue: number;
+  supply: number;
+  contractId: string;
+}) {
+  const budget = Math.round(input.voucherValue * input.supply * 1e7) / 1e7;
+  const [held] = await Promise.all([issuerUsdc(input.contractId), ensurePlatform()]);
+  if (held + 0.0000001 < budget) throw new Error(`not_enough_usdc:${held}:${budget}`);
+  const quotes = memoPeek<{ xlm: OracleQuote }>("reflector:quotes");
+  const receiver = platformKey().publicKey();
+  const resolver = Keypair.random();
+  const id = slug(input.name);
+  const quoteLine = quotes?.xlm
+    ? ` Reflector XLM/USD ${quotes.xlm.usd.toFixed(6)}.`
+    : "";
+  const opened = await deployEscrow({
+    engagementId: id,
+    title: input.name,
+    description: `${input.summary}${quoteLine}`,
+    amount: budget,
+    receiver,
+    resolver: resolver.publicKey(),
+  });
+  const draft = sealDraft({
+    escrowId: opened.contractId,
+    issuer: input.contractId,
+    held,
+    budget,
+    engagementId: id,
+    resolver: resolver.publicKey(),
+    receiver,
+    project: input.project,
+    name: input.name,
+    summary: input.summary,
+    minScore: input.minScore,
+    voucherValue: input.voucherValue,
+    supply: input.supply,
+  });
+  if (input.contractId.startsWith("G")) {
+    return {
+      needFund: true as const,
+      unsignedXdr: await fundEscrowXdr(opened.contractId, input.contractId, budget),
+      draft,
+      budget,
+    };
+  }
+  return {
+    needPay: true as const,
+    platform: receiver,
+    amount: budget,
+    draft,
+    budget,
+  };
+}
+
+export async function finishCampaignRecord(input: { draft: string; signedFundXdr?: string; paid?: boolean }) {
+  const draft = openDraft(input.draft);
+  if (draft.issuer.startsWith("G")) {
+    const xdr = input.signedFundXdr?.trim() ?? "";
+    if (xdr.length < 80) throw new Error("wallet_required");
+    const sent = await sendSignedXdr(xdr);
+    const hash = sent.hash || sent.txHash || draft.escrowId;
+    return saveFundedCampaign(draft, hash);
+  }
+  if (!input.paid) throw new Error("wallet_required");
+  const left = await issuerUsdc(draft.issuer);
+  if (left > draft.held - draft.budget + 0.0001) {
+    throw new Error(`not_enough_usdc:${left}:${draft.budget}`);
+  }
+  const fundTx = await fundEscrowAsPlatform(draft.escrowId, draft.budget);
+  return saveFundedCampaign(draft, fundTx || draft.escrowId);
 }
 
 export async function claimRecord(contractId: string, campaignId: string) {
@@ -436,6 +526,7 @@ export async function claimRecord(contractId: string, campaignId: string) {
     VALUES (${voucherId}, ${campaignId}, ${wallet.id}, 'claimed')
     RETURNING id, claimed_at
   `;
+  memoClear("campaigns:");
   const row = rows[0] as { id: string; claimed_at: string };
   return {
     id: row.id,
@@ -493,6 +584,7 @@ export async function redeemRecord(contractId: string, voucherId: string) {
     throw error;
   }
   memoClear("locked:");
+  memoClear("campaigns:");
   memoClear(`usdc:${contractId}`);
   memoClear(`chain:${contractId}`);
   return { amount: num(amount), txHash };

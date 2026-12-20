@@ -6,7 +6,7 @@ function signatureBytes(signature: string) {
   return Buffer.from(trimmed, "base64");
 }
 
-export function walletActionMessage(action: "claim" | "redeem", subject: string, address: string) {
+export function walletActionMessage(action: "claim" | "redeem" | "fund", subject: string, address: string) {
   return `PassportPerks testnet\n${action}\n${subject}\n${address}`;
 }
 

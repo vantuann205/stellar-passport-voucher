@@ -216,7 +216,7 @@ export async function connectStellarWallet(moduleId: string) {
   }
 }
 
-export async function signWalletAction(action: "claim" | "redeem", subject: string, address: string) {
+export async function signWalletAction(action: "claim" | "redeem" | "fund", subject: string, address: string) {
   ensureKit();
   const message = `PassportPerks testnet\n${action}\n${subject}\n${address}`;
   try {
@@ -243,6 +243,22 @@ export async function signWalletAction(action: "claim" | "redeem", subject: stri
       throw new Error("The signature came from a different account.");
     }
     return signed.signedMessage;
+  } catch (error) {
+    throw walletError(error, "The connected wallet");
+  }
+}
+
+export async function signTransactionXdr(xdr: string, address: string) {
+  ensureKit();
+  try {
+    if (isMetaMaskWallet()) {
+      return signedXdr(await invokeStellarSnap("signTransaction", { transaction: xdr, testnet: true }));
+    }
+    const signed = await StellarWalletsKit.signTransaction(xdr, {
+      networkPassphrase: STELLAR_NETWORK.passphrase,
+      address,
+    });
+    return signed.signedTxXdr;
   } catch (error) {
     throw walletError(error, "The connected wallet");
   }

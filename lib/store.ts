@@ -41,6 +41,7 @@ export interface DemoState {
 
 const CONTRACT_KEY = "spv-wallet-contract";
 const WALLET_KEY = "spv-wallet";
+const CAMPAIGNS_KEY = "spv-campaigns";
 const EVENT = "spv-ledger";
 
 export function rememberedWallet(): WalletState | null {
@@ -113,8 +114,40 @@ export async function loadState(): Promise<DemoState> {
   }
 }
 
+let campaignsInflight: Promise<Campaign[]> | null = null;
+let campaignsSnap: { at: number; list: Campaign[] } | null = null;
+
+export function rememberedCampaigns(): Campaign[] {
+  if (typeof window === "undefined") return [];
+  if (campaignsSnap?.list.length) return campaignsSnap.list;
+  try {
+    const raw = window.sessionStorage.getItem(CAMPAIGNS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as Campaign[];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
 export async function loadCampaigns(): Promise<Campaign[]> {
-  return readJson<Campaign[]>(await fetch("/api/campaigns"));
+  if (campaignsSnap && Date.now() - campaignsSnap.at < 20_000) return campaignsSnap.list;
+  if (campaignsInflight) return campaignsInflight;
+  campaignsInflight = (async () => {
+    const list = await readJson<Campaign[]>(await fetch("/api/campaigns"));
+    campaignsSnap = { at: Date.now(), list };
+    try {
+      window.sessionStorage.setItem(CAMPAIGNS_KEY, JSON.stringify(list));
+    } catch {
+      /* ignore quota */
+    }
+    return list;
+  })();
+  try {
+    return await campaignsInflight;
+  } finally {
+    campaignsInflight = null;
+  }
 }
 
 export async function loadLiveState(): Promise<DemoState> {
@@ -128,8 +161,9 @@ export async function loadLiveState(): Promise<DemoState> {
   return next;
 }
 
-function notify() {
+function notify(refreshCampaigns = true) {
   snapshot = null;
+  if (refreshCampaigns) campaignsSnap = null;
   window.dispatchEvent(new Event(EVENT));
 }
 
@@ -191,14 +225,31 @@ export interface NewCampaignInput {
   supply: number;
 }
 
-export async function createCampaign(input: NewCampaignInput): Promise<Campaign> {
-  const campaign = await readJson<Campaign>(await fetch("/api/campaigns", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(input),
-  }));
-  notify();
-  return campaign;
+export async function createCampaign(
+  input: NewCampaignInput,
+  extra: Record<string, unknown> = {},
+): Promise<Campaign | { needFund: true; unsignedXdr: string; draft: string; budget: number } | { needPay: true; platform: string; amount: number; draft: string; budget: number }> {
+  const contractId = rememberedContract();
+  const result = await readJson<Campaign | { needFund: true; unsignedXdr: string; draft: string; budget: number } | { needPay: true; platform: string; amount: number; draft: string; budget: number }>(
+    await fetch("/api/campaigns", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ ...input, contractId, ...extra }),
+    }),
+  );
+  if ("id" in result) {
+    campaignsSnap = {
+      at: Date.now(),
+      list: [result, ...(campaignsSnap?.list.filter((item) => item.id !== result.id) ?? [])],
+    };
+    try {
+      window.sessionStorage.setItem(CAMPAIGNS_KEY, JSON.stringify(campaignsSnap.list));
+    } catch {
+      /* ignore */
+    }
+    notify(false);
+  }
+  return result;
 }
 
 export type ClaimResult = { ok: true; voucher: Voucher } | { ok: false; error: string };

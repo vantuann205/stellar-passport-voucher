@@ -2,18 +2,25 @@
 
 import { useEffect, useState } from "react";
 import { escrowTotals } from "@/lib/rules";
-import { loadCampaigns, loadState, subscribe, type DemoState } from "@/lib/store";
+import { loadCampaigns, loadState, rememberedCampaigns, subscribe, type DemoState } from "@/lib/store";
 import { AppLink } from "@/components/AppLink";
 import { Frame, PageTitle } from "./Frame";
+
+const empty: DemoState = { wallet: null, passport: null, campaigns: [], vouchers: [] };
 
 export function CampaignBoard() {
   const [state, setState] = useState<DemoState | null>(null);
 
   useEffect(() => {
+    const cached = rememberedCampaigns();
+    if (cached.length) setState({ ...empty, campaigns: cached });
     const refresh = () => {
-      Promise.all([loadState(), loadCampaigns()])
-        .then(([session, campaigns]) => setState({ ...session, campaigns }))
-        .catch(() => setState({ wallet: null, passport: null, campaigns: [], vouchers: [] }));
+      void loadCampaigns()
+        .then((campaigns) => setState((prev) => ({ ...(prev ?? empty), campaigns })))
+        .catch(() => setState((prev) => prev ?? empty));
+      void loadState()
+        .then((session) => setState((prev) => ({ ...session, campaigns: prev?.campaigns?.length ? prev.campaigns : session.campaigns })))
+        .catch(() => setState((prev) => prev ?? empty));
     };
     refresh();
     return subscribe(refresh);
@@ -25,7 +32,7 @@ export function CampaignBoard() {
         <PageTitle
           kicker="Campaigns"
           title="Drops with money already locked."
-          body="Each card is a Trustless Work escrow contract funded with testnet USDC. Claim opens a voucher. Redeem releases one milestone."
+          body="Each card is a Trustless Work escrow funded with USDC from the issuer wallet. Claim opens a voucher. Redeem releases one milestone."
         />
         <AppLink href="/campaigns/new" className="kt-btn rounded-full bg-(--ink) px-6 py-3 font-extrabold text-(--paper)">
           Fund a campaign

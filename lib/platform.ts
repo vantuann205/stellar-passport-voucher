@@ -1,6 +1,6 @@
 import { Keypair } from "@stellar/stellar-sdk";
 import { envVar } from "@/lib/cf-env";
-import { fundWithFriendbot, swapXlmForUsdc, trustUsdc } from "./usdc";
+import { fundWithFriendbot, hasUsdcTrustline, swapXlmForUsdc, trustUsdc } from "./usdc";
 
 const NAME = "PassportPerks platform";
 
@@ -12,8 +12,11 @@ export function platformKey() {
 
 export async function ensurePlatform() {
   const key = platformKey();
+  if (await hasUsdcTrustline(key.publicKey())) {
+    return { label: NAME, address: key.publicKey() };
+  }
   await fundWithFriendbot(key.publicKey()).catch(() => undefined);
-  await trustUsdc(key);
+  await trustUsdc(key).catch(() => undefined);
   return { label: NAME, address: key.publicKey() };
 }
 

@@ -59,17 +59,25 @@ function signXdr(unsignedXdr: string, key: Keypair) {
   return tx.toXDR();
 }
 
-async function operate(path: string, payload: Record<string, unknown>) {
+async function build(path: string, payload: Record<string, unknown>) {
   const built = await tw<{ unsignedTransaction?: string; unsignedXdr?: string; contractId?: string }>("POST", path, payload);
   const unsigned = built.unsignedTransaction || built.unsignedXdr;
   if (!unsigned) throw new Error(`Trustless Work did not return XDR from ${path}.`);
-  const signedXdr = signXdr(unsigned, platformKey());
-  const sent = await tw<{
+  return { built, unsigned };
+}
+
+export async function sendSignedXdr(signedXdr: string) {
+  return tw<{
     hash?: string;
     txHash?: string;
     contractId?: string;
     status?: string;
   }>("POST", "/helper/send-transaction", { signedXdr });
+}
+
+async function operate(path: string, payload: Record<string, unknown>) {
+  const { built, unsigned } = await build(path, payload);
+  const sent = await sendSignedXdr(signXdr(unsigned, platformKey()));
   return { built, sent };
 }
 
@@ -80,7 +88,7 @@ export interface TrustlessEscrow {
   amount: number;
 }
 
-export async function deployAndFundEscrow(input: {
+export async function deployEscrow(input: {
   engagementId: string;
   title: string;
   description: string;
@@ -111,17 +119,29 @@ export async function deployAndFundEscrow(input: {
   if (!contractId.startsWith("C")) {
     throw new Error(`Trustless Work did not return an escrow contract id. ${JSON.stringify(deploy.sent).slice(0, 240)}`);
   }
-  const fund = await operate("/escrow/single-release/fund-escrow", {
-    contractId,
-    signer,
-    amount: input.amount,
-  });
   return {
     contractId,
     deployTx: txHashOf(deploy.sent),
-    fundTx: txHashOf(fund.sent),
     amount: input.amount,
-  } satisfies TrustlessEscrow;
+  };
+}
+
+export async function fundEscrowXdr(contractId: string, signer: string, amount: number) {
+  const { unsigned } = await build("/escrow/single-release/fund-escrow", {
+    contractId,
+    signer,
+    amount,
+  });
+  return unsigned;
+}
+
+export async function fundEscrowAsPlatform(contractId: string, amount: number) {
+  const fund = await operate("/escrow/single-release/fund-escrow", {
+    contractId,
+    signer: platformKey().publicKey(),
+    amount,
+  });
+  return txHashOf(fund.sent);
 }
 
 export async function releaseEscrow(contractId: string) {

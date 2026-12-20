@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { assertWallet, claimRecord } from "@/lib/ledger";
 import { failParts, guardMutate } from "@/lib/http";
+import { edgeDrop } from "@/lib/edge-cache";
 
 export async function POST(request: Request) {
   try {
@@ -18,6 +19,7 @@ export async function POST(request: Request) {
     }
     await assertWallet(contractId, signature ? { action: "claim", subject: campaignId, signature } : undefined);
     const voucher = await claimRecord(contractId, campaignId);
+    await edgeDrop(request, "/api/campaigns");
     return NextResponse.json({ ok: true, voucher });
   } catch (error) {
     const parts = failParts(error);
