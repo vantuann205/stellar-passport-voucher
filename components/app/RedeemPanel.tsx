@@ -3,9 +3,10 @@
 import { useEffect, useState } from "react";
 import { passkeyFailure, unlockSmartWallet } from "@/lib/passkey";
 import { signWalletAction } from "@/lib/stellar-wallet";
-import { loadCampaigns, loadState, rememberedCampaigns, redeemVoucher, subscribe, type DemoState } from "@/lib/store";
+import { bootLedger, redeemVoucher, subscribe, type DemoState } from "@/lib/store";
 import { AppLink } from "@/components/AppLink";
 import { Frame, PageTitle } from "./Frame";
+import { RedeemSkeleton } from "./Skeleton";
 
 export function RedeemPanel() {
   const [state, setState] = useState<DemoState | null>(null);
@@ -14,20 +15,19 @@ export function RedeemPanel() {
   const [note, setNote] = useState("");
   const [lastTx, setLastTx] = useState("");
 
+  const [ready, setReady] = useState(false);
+
   useEffect(() => {
-    const empty: DemoState = { wallet: null, passport: null, campaigns: [], vouchers: [] };
-    const cached = rememberedCampaigns();
-    if (cached.length) setState({ ...empty, campaigns: cached });
-    const refresh = () => {
-      void loadCampaigns()
-        .then((campaigns) => setState((prev) => ({ ...(prev ?? empty), campaigns })))
-        .catch(() => undefined);
-      void loadState()
-        .then((session) => setState((prev) => ({ ...session, campaigns: prev?.campaigns?.length ? prev.campaigns : session.campaigns })))
-        .catch(() => setState((prev) => prev ?? empty));
+    let on = true;
+    const run = (first: boolean) => {
+      void bootLedger().then((next) => {
+        if (!on) return;
+        setState(next);
+        if (first) setReady(true);
+      });
     };
-    refresh();
-    return subscribe(refresh);
+    run(true);
+    return subscribe(() => run(false));
   }, []);
 
   async function onRedeem(voucherId: string) {
@@ -66,8 +66,8 @@ export function RedeemPanel() {
         body="Unlock Passkey Kit or sign with a Stellar wallet. Redeem releases Trustless Work, then sends that voucher's USDC into the wallet you claimed with."
       />
 
-      {!state ? (
-        <p className="mt-8 font-bold">Loading vouchers…</p>
+      {!ready || !state ? (
+        <RedeemSkeleton />
       ) : !state.wallet ? (
         <div className="kt-sticker mt-8 max-w-xl rounded-[28px] bg-(--butter) p-6">
           <p className="text-lg font-bold">Connect Windows Hello or a Stellar wallet before redeeming.</p>

@@ -2,28 +2,26 @@
 
 import { useEffect, useState } from "react";
 import { escrowTotals } from "@/lib/rules";
-import { loadCampaigns, loadState, rememberedCampaigns, subscribe, type DemoState } from "@/lib/store";
+import { bootLedger, subscribe, type DemoState } from "@/lib/store";
 import { AppLink } from "@/components/AppLink";
 import { Frame, PageTitle } from "./Frame";
-
-const empty: DemoState = { wallet: null, passport: null, campaigns: [], vouchers: [] };
+import { CampaignListSkeleton } from "./Skeleton";
 
 export function CampaignBoard() {
   const [state, setState] = useState<DemoState | null>(null);
+  const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    const cached = rememberedCampaigns();
-    if (cached.length) setState({ ...empty, campaigns: cached });
-    const refresh = () => {
-      void loadCampaigns()
-        .then((campaigns) => setState((prev) => ({ ...(prev ?? empty), campaigns })))
-        .catch(() => setState((prev) => prev ?? empty));
-      void loadState()
-        .then((session) => setState((prev) => ({ ...session, campaigns: prev?.campaigns?.length ? prev.campaigns : session.campaigns })))
-        .catch(() => setState((prev) => prev ?? empty));
+    let on = true;
+    const run = (first: boolean) => {
+      void bootLedger().then((next) => {
+        if (!on) return;
+        setState(next);
+        if (first) setReady(true);
+      });
     };
-    refresh();
-    return subscribe(refresh);
+    run(true);
+    return subscribe(() => run(false));
   }, []);
 
   return (
@@ -39,8 +37,8 @@ export function CampaignBoard() {
         </AppLink>
       </div>
 
-      {!state ? (
-        <p className="kt-sticker mt-10 rounded-[24px] bg-(--lilac-soft) px-5 py-4 font-bold">Loading campaigns…</p>
+      {!ready || !state ? (
+        <CampaignListSkeleton />
       ) : state.campaigns.length === 0 ? (
         <p className="kt-sticker mt-10 rounded-[24px] bg-(--butter) px-5 py-6 text-lg font-bold">
           No campaigns yet. Fund one and the budget shows up here before anyone claims.

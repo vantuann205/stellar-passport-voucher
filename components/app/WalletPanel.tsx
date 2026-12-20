@@ -3,10 +3,11 @@
 import { useEffect, useState } from "react";
 import { createSmartWallet, forgetStoredPasskey, listStoredPasskeys, openStoredWallet, passkeyFailure, unlockSmartWallet } from "@/lib/passkey";
 import type { StoredPasskey } from "passkey-kit";
-import { connectExternalWallet, connectWallet, disconnectWallet, dripFaucet, loadLiveState, loadState, rememberedWallet, subscribe, type DemoState } from "@/lib/store";
+import { bootLedger, connectExternalWallet, connectWallet, disconnectWallet, dripFaucet, loadLiveState, rememberedWallet, subscribe, type DemoState } from "@/lib/store";
 import { connectStellarWallet, disconnectStellarWallet, listStellarWallets, signUsdcTrustline, type StellarWalletChoice } from "@/lib/stellar-wallet";
 import { AppLink } from "@/components/AppLink";
 import { Frame, PageTitle } from "./Frame";
+import { WalletSkeleton } from "./Skeleton";
 
 function mergeWallet(prev: DemoState, next: DemoState): DemoState {
   const local = rememberedWallet();
@@ -36,21 +37,19 @@ export function WalletPanel() {
   const [stored, setStored] = useState<StoredPasskey[]>([]);
   const [helloOpen, setHelloOpen] = useState(false);
   const [lastTx, setLastTx] = useState("");
+  const [booted, setBooted] = useState(false);
 
   useEffect(() => {
-    const local = rememberedWallet();
-    if (local) paintWallet(local);
-    const apply = (next: DemoState) => setState((prev) => mergeWallet(prev, next));
-    const refresh = () => {
-      loadState()
-        .then((next) => {
-          apply(next);
-          if (rememberedWallet()) void loadLiveState().then(apply).catch(() => undefined);
-        })
-        .catch(() => undefined);
+    let on = true;
+    const run = (first: boolean) => {
+      void bootLedger().then((next) => {
+        if (!on) return;
+        setState((prev) => mergeWallet(prev, next));
+        if (first) setBooted(true);
+      });
     };
-    refresh();
-    return subscribe(refresh);
+    run(true);
+    return subscribe(() => run(false));
   }, []);
 
   useEffect(() => {
@@ -222,7 +221,9 @@ export function WalletPanel() {
         body="Tap Windows Hello to pick a saved smart wallet or deploy a new one. Extension wallets reuse the G account you already have."
       />
 
-      {!ready ? (
+      {!booted ? (
+        <WalletSkeleton />
+      ) : !ready ? (
         <div className="mt-8">
           {error && <p role="alert" className="mb-4 rounded-2xl bg-(--pink) px-4 py-3 font-bold">{error}</p>}
           {pending && note && <p className="mb-4 rounded-2xl bg-(--mint) px-4 py-3 font-bold">{note}</p>}

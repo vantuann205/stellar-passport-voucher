@@ -150,6 +150,17 @@ export async function loadCampaigns(): Promise<Campaign[]> {
   }
 }
 
+const EMPTY_STATE: DemoState = { wallet: null, passport: null, campaigns: [], vouchers: [] };
+
+export async function bootLedger(): Promise<DemoState> {
+  const campaigns = await loadCampaigns().catch(() => [] as Campaign[]);
+  let session = await loadState().catch(() => EMPTY_STATE);
+  if (rememberedWallet()) {
+    session = await loadLiveState().catch(() => session);
+  }
+  return { ...session, campaigns: campaigns.length ? campaigns : session.campaigns };
+}
+
 export async function loadLiveState(): Promise<DemoState> {
   const contractId = rememberedContract();
   if (!contractId) return loadState();

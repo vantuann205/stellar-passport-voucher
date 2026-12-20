@@ -2,11 +2,12 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { createCampaign, loadLiveState, loadState, rememberedWallet, subscribe, type DemoState } from "@/lib/store";
+import { bootLedger, createCampaign, rememberedWallet, subscribe, type DemoState } from "@/lib/store";
 import { passkeyFailure, transferUsdcFromPasskey } from "@/lib/passkey";
 import { signTransactionXdr } from "@/lib/stellar-wallet";
 import { AppLink } from "@/components/AppLink";
 import { Frame, PageTitle } from "./Frame";
+import { FormSkeleton } from "./Skeleton";
 
 const EMPTY = {
   project: "",
@@ -25,6 +26,7 @@ export function CreateCampaignForm() {
   const [note, setNote] = useState("");
   const [xlmUsd, setXlmUsd] = useState<number | null>(null);
   const [session, setSession] = useState<DemoState | null>(null);
+  const [ready, setReady] = useState(false);
 
   useEffect(() => {
     fetch("/api/oracle")
@@ -36,16 +38,16 @@ export function CreateCampaignForm() {
   }, []);
 
   useEffect(() => {
-    const refresh = () => {
-      void loadState()
-        .then((next) => {
-          setSession(next);
-          if (rememberedWallet()) void loadLiveState().then(setSession).catch(() => undefined);
-        })
-        .catch(() => undefined);
+    let on = true;
+    const run = (first: boolean) => {
+      void bootLedger().then((next) => {
+        if (!on) return;
+        setSession(next);
+        if (first) setReady(true);
+      });
     };
-    refresh();
-    return subscribe(refresh);
+    run(true);
+    return subscribe(() => run(false));
   }, []);
 
   function update(key: keyof typeof EMPTY, value: string | boolean) {
@@ -127,15 +129,16 @@ export function CreateCampaignForm() {
         body="Publishing deploys a Trustless Work escrow, then spends USDC from the wallet you connected. If that wallet does not have the full budget, the drop is not created."
       />
 
-      {!wallet ? (
+      {!ready ? (
+        <FormSkeleton />
+      ) : !wallet ? (
         <div className="kt-sticker mt-8 max-w-xl rounded-[28px] bg-(--butter) p-6">
           <p className="text-lg font-bold">Connect Windows Hello or a Stellar wallet that already holds the USDC you want to lock.</p>
           <AppLink href="/wallet" className="kt-btn mt-4 inline-block rounded-full bg-(--ink) px-5 py-3 font-extrabold text-(--paper)">
             Open wallet
           </AppLink>
         </div>
-      ) : null}
-
+      ) : (
       <form onSubmit={onSubmit} className="kt-sticker mt-10 grid max-w-2xl gap-4 rounded-[28px] bg-white p-6 sm:p-8">
         {wallet ? (
           <p className="rounded-2xl bg-(--lilac-soft) px-4 py-3 font-bold">
@@ -189,6 +192,7 @@ export function CreateCampaignForm() {
           {pending ? "Locking USDC…" : "Lock USDC and publish"}
         </button>
       </form>
+      )}
     </Frame>
   );
 }

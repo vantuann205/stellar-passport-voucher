@@ -3,35 +3,29 @@
 import { useEffect, useState } from "react";
 import { passkeyFailure, unlockSmartWallet } from "@/lib/passkey";
 import { signWalletAction } from "@/lib/stellar-wallet";
-import { claimVoucher, loadCampaigns, loadLiveState, loadState, rememberedCampaigns, subscribe, type DemoState } from "@/lib/store";
+import { bootLedger, claimVoucher, subscribe, type DemoState } from "@/lib/store";
 import { AppLink } from "@/components/AppLink";
 import { Frame, PageTitle } from "./Frame";
+import { ClaimSkeleton } from "./Skeleton";
 
 export function ClaimPanel({ campaignId }: { campaignId: string }) {
   const [state, setState] = useState<DemoState | null>(null);
+  const [ready, setReady] = useState(false);
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
   useEffect(() => {
-    const empty: DemoState = { wallet: null, passport: null, campaigns: [], vouchers: [] };
-    const cached = rememberedCampaigns();
-    if (cached.length) setState({ ...empty, campaigns: cached });
-    const refresh = () => {
-      void loadCampaigns()
-        .then((campaigns) => setState((prev) => ({ ...(prev ?? empty), campaigns })))
-        .catch(() => undefined);
-      void loadState()
-        .then((session) => {
-          setState((prev) => ({ ...session, campaigns: prev?.campaigns?.length ? prev.campaigns : session.campaigns }));
-          void loadLiveState()
-            .then((live) => setState((prev) => ({ ...live, campaigns: prev?.campaigns?.length ? prev.campaigns : live.campaigns })))
-            .catch(() => undefined);
-        })
-        .catch(() => setState((prev) => prev ?? empty));
+    let on = true;
+    const run = (first: boolean) => {
+      void bootLedger().then((next) => {
+        if (!on) return;
+        setState(next);
+        if (first) setReady(true);
+      });
     };
-    refresh();
-    return subscribe(refresh);
+    run(true);
+    return subscribe(() => run(false));
   }, []);
 
   const campaign = state?.campaigns.find((item) => item.id === campaignId);
@@ -71,8 +65,8 @@ export function ClaimPanel({ campaignId }: { campaignId: string }) {
 
   return (
     <Frame>
-      {!state ? (
-        <p className="font-bold">Checking the campaign…</p>
+      {!ready || !state ? (
+        <ClaimSkeleton />
       ) : !campaign ? (
         <div className="kt-sticker max-w-xl rounded-[28px] bg-(--pink) p-6">
           <h1 className="kt-display text-4xl">Campaign not found</h1>
