@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { passkeyFailure, unlockSmartWallet } from "@/lib/passkey";
 import { signWalletAction } from "@/lib/stellar-wallet";
 import { bootLedger, redeemVoucher, subscribe, type DemoState } from "@/lib/store";
-import { AppLink } from "@/components/AppLink";
+import { AppLink, OutLink } from "@/components/AppLink";
 import { Frame, PageTitle } from "./Frame";
 import { RedeemSkeleton } from "./Skeleton";
 
@@ -88,9 +88,9 @@ export function RedeemPanel() {
             <li className="rounded-2xl bg-(--mint) px-4 py-3 font-bold">
               {note}
               {lastTx && (
-                <a className="mt-2 block break-all text-sm font-extrabold underline" href={`https://stellar.expert/explorer/testnet/tx/${lastTx}`}>
+                <OutLink className="mt-2 block break-all text-sm font-extrabold underline" href={`https://stellar.expert/explorer/testnet/tx/${lastTx}`}>
                   Open the payment on stellar.expert
-                </a>
+                </OutLink>
               )}
             </li>
           )}
@@ -110,9 +110,9 @@ export function RedeemPanel() {
                     <span className="ml-2 font-extrabold">{campaign?.voucherValue ?? 0} USDC</span>
                   </p>
                   {voucher.releaseTx && (
-                    <a className="mt-2 inline-block text-sm font-extrabold underline" href={`https://stellar.expert/explorer/testnet/tx/${voucher.releaseTx}`}>
+                    <OutLink className="mt-2 inline-block text-sm font-extrabold underline" href={`https://stellar.expert/explorer/testnet/tx/${voucher.releaseTx}`}>
                       Payment on stellar.expert
-                    </a>
+                    </OutLink>
                   )}
                 </div>
                 <button

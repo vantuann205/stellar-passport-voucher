@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { passkeyFailure, unlockSmartWallet } from "@/lib/passkey";
 import { signWalletAction } from "@/lib/stellar-wallet";
 import { bootLedger, claimVoucher, subscribe, type DemoState } from "@/lib/store";
-import { AppLink } from "@/components/AppLink";
+import { AppLink, OutLink } from "@/components/AppLink";
 import { Frame, PageTitle } from "./Frame";
 import { ClaimSkeleton } from "./Skeleton";
 
@@ -140,9 +140,9 @@ export function ClaimPanel({ campaignId }: { campaignId: string }) {
             <aside className="kt-sticker rounded-[28px] bg-(--lilac-soft) p-6">
               <h2 className="text-xl font-black">Escrow</h2>
               <p className="mt-2 break-all text-sm font-bold opacity-70">{campaign.escrowId}</p>
-              <a className="mt-2 inline-block text-sm font-extrabold underline" href={`https://stellar.expert/explorer/testnet/${campaign.escrowId.startsWith("C") ? "contract" : "account"}/${campaign.escrowId}`}>
+              <OutLink className="mt-2 inline-block text-sm font-extrabold underline" href={`https://stellar.expert/explorer/testnet/${campaign.escrowId.startsWith("C") ? "contract" : "account"}/${campaign.escrowId}`}>
                 View on stellar.expert
-              </a>
+              </OutLink>
               <p className="mt-4 text-4xl font-black">{campaign.locked} USDC</p>
               <p className="font-semibold opacity-70">in the Trustless Work escrow · {campaign.supply - campaign.claimed} vouchers unclaimed</p>
               {campaign.xlmUsd ? (

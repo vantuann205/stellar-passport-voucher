@@ -5,7 +5,7 @@ import { createSmartWallet, forgetStoredPasskey, listStoredPasskeys, openStoredW
 import type { StoredPasskey } from "passkey-kit";
 import { bootLedger, connectExternalWallet, connectWallet, disconnectWallet, dripFaucet, loadLiveState, rememberedWallet, subscribe, type DemoState } from "@/lib/store";
 import { connectStellarWallet, disconnectStellarWallet, listStellarWallets, signUsdcTrustline, type StellarWalletChoice } from "@/lib/stellar-wallet";
-import { AppLink } from "@/components/AppLink";
+import { AppLink, OutLink } from "@/components/AppLink";
 import { Frame, PageTitle } from "./Frame";
 import { WalletSkeleton } from "./Skeleton";
 
@@ -327,18 +327,18 @@ export function WalletPanel() {
           </dl>
           <p className="mt-5 text-5xl font-black">{wallet.usdc.toFixed(2)} USDC</p>
           <p className="font-semibold opacity-70">On-chain testnet balance in this wallet</p>
-          <a
+          <OutLink
             className="mt-2 inline-block text-sm font-extrabold underline"
             href={`https://stellar.expert/explorer/testnet/${wallet.contractId.startsWith("C") ? "contract" : "account"}/${wallet.contractId}`}
           >
             View wallet on stellar.expert
-          </a>
+          </OutLink>
           <p className="mt-4 font-bold">{state.vouchers.length} voucher{state.vouchers.length === 1 ? "" : "s"} in this wallet</p>
           {note && <p className="mt-4 rounded-2xl bg-(--butter) px-4 py-3 font-bold">{note}</p>}
           {lastTx && (
-            <a className="mt-2 inline-block break-all text-sm font-extrabold underline" href={`https://stellar.expert/explorer/testnet/tx/${lastTx}`}>
+            <OutLink className="mt-2 inline-block break-all text-sm font-extrabold underline" href={`https://stellar.expert/explorer/testnet/tx/${lastTx}`}>
               Open the faucet transaction {lastTx.slice(0, 12)}…
-            </a>
+            </OutLink>
           )}
           {error && <p role="alert" className="mt-4 rounded-2xl bg-(--pink) px-4 py-3 font-bold">{error}</p>}
           <div className="mt-5 flex flex-wrap gap-3">
