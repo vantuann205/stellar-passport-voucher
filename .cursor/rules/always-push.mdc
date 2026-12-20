@@ -1,0 +1,14 @@
+---
+description: Commit and push to GitHub when work is done
+alwaysApply: true
+---
+
+# Always push when done
+
+When a task is finished (feature, fix, deploy, copy), **commit with the user's git identity** (`vantuann205` / `vantuan132005@gmail.com`) and **`git push origin HEAD`**. Do not wait to be asked.
+
+- Never set Cursor / cursoragent as author, committer, or Co-authored-by.
+- Do not commit secrets (`.env`, credentials).
+- Do not force-push `main`.
+- If there is nothing to commit, still push if the branch is ahead of origin.
+---
