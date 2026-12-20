@@ -56,7 +56,7 @@ export function WalletPanel() {
 
   async function onCreate() {
     setError("");
-    setNote("");
+    setNote("Windows Hello will ask for the PIN twice: first to create the passkey, then to sign deploying a Soroban smart wallet on testnet.");
     setPending(true);
     try {
       const session = await createSmartWallet();
@@ -69,7 +69,7 @@ export function WalletPanel() {
         usdc: 0,
       });
       await connectWallet(session);
-      setNote("Smart wallet deployed on Stellar testnet. Windows Hello may ask for the PIN twice: once to create the passkey, once to sign the deploy.");
+      setNote("Soroban smart wallet is on Stellar testnet. Claim and redeem will ask Windows Hello again.");
     } catch (err) {
       setError(passkeyFailure(err).message);
     } finally {
@@ -179,19 +179,23 @@ export function WalletPanel() {
       <PageTitle
         kicker="Wallets"
         title="Hello, or a wallet you already have."
-        body="Windows Hello deploys a Soroban smart wallet. Varial, Rabet, LOBSTR, xBull, and MetaMask sign with the account already in the extension."
+        body="Windows Hello deploys a new Soroban contract. Extension wallets reuse the Stellar account you already have — they do not deploy."
       />
 
       {!ready ? (
         <div className="mt-8">
           {error && <p role="alert" className="mb-4 rounded-2xl bg-(--pink) px-4 py-3 font-bold">{error}</p>}
+          <p className="mb-4 max-w-2xl rounded-2xl bg-(--butter) px-4 py-3 font-bold">
+            Windows Hello is not only a login. It creates a passkey, then signs a transaction that deploys your smart wallet on Stellar testnet. Expect the PIN twice. MetaMask and Freighter skip this because those accounts already exist.
+          </p>
+          {pending && note && <p className="mb-4 rounded-2xl bg-(--mint) px-4 py-3 font-bold">{note}</p>}
           <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             <li>
               <button type="button" onClick={onCreate} disabled={pending} className="kt-sticker flex h-full w-full items-center gap-3 rounded-[24px] bg-(--butter) p-4 text-left disabled:opacity-70">
                 <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl border-2 border-(--ink) bg-(--paper) text-lg font-black">Hi</span>
                 <span>
-                  <span className="block text-lg font-black">Windows Hello</span>
-                  <span className="block text-sm font-semibold opacity-70">PIN, fingerprint, or Face ID</span>
+                  <span className="block text-lg font-black">{pending ? "Waiting for Hello…" : "Windows Hello"}</span>
+                  <span className="block text-sm font-semibold opacity-70">Deploys a Soroban wallet · PIN twice</span>
                 </span>
               </button>
             </li>
