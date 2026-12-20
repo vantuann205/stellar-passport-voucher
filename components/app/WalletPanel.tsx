@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { createSmartWallet, passkeyFailure, unlockSmartWallet } from "@/lib/passkey";
+import { createSmartWallet, listStoredPasskeys, openStoredWallet, passkeyFailure, unlockSmartWallet } from "@/lib/passkey";
+import type { StoredPasskey } from "passkey-kit";
 import { connectExternalWallet, connectWallet, disconnectWallet, dripFaucet, loadLiveState, loadState, rememberedWallet, subscribe, type DemoState } from "@/lib/store";
 import { connectStellarWallet, disconnectStellarWallet, listStellarWallets, signUsdcTrustline, type StellarWalletChoice } from "@/lib/stellar-wallet";
 import { AppLink } from "@/components/AppLink";
@@ -32,6 +33,7 @@ export function WalletPanel() {
   const [error, setError] = useState("");
   const [note, setNote] = useState("");
   const [choices, setChoices] = useState<StellarWalletChoice[]>([]);
+  const [stored, setStored] = useState<StoredPasskey[]>([]);
   const [lastTx, setLastTx] = useState("");
 
   useEffect(() => {
@@ -52,6 +54,7 @@ export function WalletPanel() {
 
   useEffect(() => {
     setChoices(listStellarWallets());
+    void listStoredPasskeys().then(setStored).catch(() => setStored([]));
   }, []);
 
   async function onCreate() {
@@ -69,7 +72,31 @@ export function WalletPanel() {
         usdc: 0,
       });
       await connectWallet(session);
-      setNote("Soroban smart wallet is on Stellar testnet. Claim and redeem will ask Windows Hello again.");
+      setStored(await listStoredPasskeys().catch(() => []));
+      setNote("New Soroban smart wallet is on Stellar testnet. This C address is new. Next time tap Open, not New Hello wallet.");
+    } catch (err) {
+      setError(passkeyFailure(err).message);
+    } finally {
+      setPending(false);
+    }
+  }
+
+  async function onOpenStored(keyId: string) {
+    setError("");
+    setNote("Windows Hello will ask for the PIN once to unlock this existing smart wallet. It will not deploy a new contract.");
+    setPending(true);
+    try {
+      const session = await openStoredWallet(keyId);
+      paintWallet({
+        label: session.label,
+        mode: "passkey",
+        contractId: session.contractId,
+        credentialId: session.credentialId,
+        creationTx: session.creationTx,
+        usdc: 0,
+      });
+      await connectWallet(session);
+      setNote("Same Hello wallet reopened. Claim and redeem ask for the PIN once.");
     } catch (err) {
       setError(passkeyFailure(err).message);
     } finally {
@@ -179,23 +206,38 @@ export function WalletPanel() {
       <PageTitle
         kicker="Wallets"
         title="Hello, or a wallet you already have."
-        body="Windows Hello deploys a new Soroban contract. Extension wallets reuse the Stellar account you already have — they do not deploy."
+        body="Open an existing Hello wallet with one PIN. New Hello deploys a new Soroban contract and a new C address. Extension wallets reuse the G account you already have."
       />
 
       {!ready ? (
         <div className="mt-8">
           {error && <p role="alert" className="mb-4 rounded-2xl bg-(--pink) px-4 py-3 font-bold">{error}</p>}
           <p className="mb-4 max-w-2xl rounded-2xl bg-(--butter) px-4 py-3 font-bold">
-            Windows Hello is not only a login. It creates a passkey, then signs a transaction that deploys your smart wallet on Stellar testnet. Expect the PIN twice. MetaMask and Freighter skip this because those accounts already exist.
+            {stored.length
+              ? "This browser already has a Hello smart wallet. Tap Open to reuse the same C address (PIN once). New Hello wallet deploys another contract (PIN twice, new address)."
+              : "Windows Hello deploys a new Soroban smart wallet on testnet. PIN twice: create the passkey, then sign the deploy. After that, Open reuses it. MetaMask does not deploy."}
           </p>
           {pending && note && <p className="mb-4 rounded-2xl bg-(--mint) px-4 py-3 font-bold">{note}</p>}
           <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {stored.map((item) => (
+              <li key={item.keyId}>
+                <button type="button" onClick={() => onOpenStored(item.keyId)} disabled={pending} className="kt-sticker flex h-full w-full items-center gap-3 rounded-[24px] bg-(--mint) p-4 text-left disabled:opacity-70">
+                  <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl border-2 border-(--ink) bg-(--paper) text-lg font-black">Hi</span>
+                  <span>
+                    <span className="block text-lg font-black">{pending ? "Waiting for Hello…" : "Open Hello wallet"}</span>
+                    <span className="block break-all text-sm font-semibold opacity-70">
+                      {item.contractId.slice(0, 6)}…{item.contractId.slice(-4)} · PIN once
+                    </span>
+                  </span>
+                </button>
+              </li>
+            ))}
             <li>
               <button type="button" onClick={onCreate} disabled={pending} className="kt-sticker flex h-full w-full items-center gap-3 rounded-[24px] bg-(--butter) p-4 text-left disabled:opacity-70">
-                <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl border-2 border-(--ink) bg-(--paper) text-lg font-black">Hi</span>
+                <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl border-2 border-(--ink) bg-(--paper) text-lg font-black">+</span>
                 <span>
-                  <span className="block text-lg font-black">{pending ? "Waiting for Hello…" : "Windows Hello"}</span>
-                  <span className="block text-sm font-semibold opacity-70">Deploys a Soroban wallet · PIN twice</span>
+                  <span className="block text-lg font-black">{pending ? "Waiting for Hello…" : "New Hello wallet"}</span>
+                  <span className="block text-sm font-semibold opacity-70">New C address · PIN twice</span>
                 </span>
               </button>
             </li>

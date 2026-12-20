@@ -12,6 +12,13 @@ export interface DeployedWallet {
 }
 
 let kit: PasskeyKit | undefined;
+let storage: IndexedDBStorage | undefined;
+
+function passkeyStorage() {
+  if (typeof window === "undefined") throw new Error("Passkey Kit runs in the browser.");
+  storage ??= new IndexedDBStorage();
+  return storage;
+}
 
 function passkeyKit() {
   if (typeof window === "undefined") throw new Error("Passkey Kit runs in the browser.");
@@ -21,11 +28,38 @@ function passkeyKit() {
       networkPassphrase: STELLAR_NETWORK.passphrase,
       walletWasmHash: STELLAR_NETWORK.walletWasmHash,
       horizonUrl: STELLAR_NETWORK.horizonUrl,
-      storage: new IndexedDBStorage(),
+      storage: passkeyStorage(),
       timeoutInSeconds: 30,
     });
   }
   return kit;
+}
+
+export async function listStoredPasskeys() {
+  try {
+    return await passkeyStorage().getAll();
+  } catch {
+    return [];
+  }
+}
+
+export async function openStoredWallet(keyId: string): Promise<DeployedWallet> {
+  try {
+    const stored = await passkeyStorage().get(keyId);
+    const connected = await passkeyKit().connectWallet({ keyId });
+    const creationTx = stored?.creationTransactionHash?.trim().toLowerCase() ?? "";
+    if (!/^[0-9a-f]{64}$/.test(creationTx)) {
+      throw new Error("This Hello wallet is on the device but the deploy hash is missing. Create it once more on this browser, then reopen it from the list.");
+    }
+    return {
+      label: stored?.nickname || "Passkey wallet",
+      contractId: connected.contractId,
+      credentialId: connected.keyIdBase64,
+      creationTx,
+    };
+  } catch (error) {
+    throw passkeyFailure(error);
+  }
 }
 
 function describePasskeyError(error: unknown) {
