@@ -1,10 +1,11 @@
 import { Keypair } from "@stellar/stellar-sdk";
+import { envVar } from "@/lib/cf-env";
 import { fundWithFriendbot, swapXlmForUsdc, trustUsdc } from "./usdc";
 
 const NAME = "PassportPerks platform";
 
 export function platformKey() {
-  const secret = process.env.PLATFORM_SECRET;
+  const secret = envVar("PLATFORM_SECRET");
   if (!secret) throw new Error("PLATFORM_SECRET is not set.");
   return Keypair.fromSecret(secret);
 }

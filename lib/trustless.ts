@@ -1,12 +1,13 @@
 import { Keypair, TransactionBuilder } from "@stellar/stellar-sdk";
+import { envVar } from "@/lib/cf-env";
 import { APP_URL, STELLAR_NETWORK } from "./network";
 import { USDC_ISSUER } from "./usdc";
 import { platformKey } from "./platform";
 
-const BASE = () => process.env.TRUSTLESS_WORK_API_URL || "https://dev.api.trustlesswork.com";
+const BASE = () => envVar("TRUSTLESS_WORK_API_URL") || "https://dev.api.trustlesswork.com";
 
 function apiKey() {
-  const key = process.env.TRUSTLESS_WORK_API_KEY;
+  const key = envVar("TRUSTLESS_WORK_API_KEY");
   if (!key) throw new Error("TRUSTLESS_WORK_API_KEY is not set.");
   return key;
 }
@@ -145,7 +146,7 @@ export async function releaseEscrow(contractId: string) {
 }
 
 export async function trustlessConfigured() {
-  return Boolean(process.env.TRUSTLESS_WORK_API_KEY);
+  return Boolean(envVar("TRUSTLESS_WORK_API_KEY"));
 }
 
 export async function escrowBalance(contractId: string) {

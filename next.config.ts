@@ -12,7 +12,8 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
-  serverExternalPackages: ["passkey-kit", "@stellar/stellar-sdk"],
+  images: { unoptimized: true },
+  serverExternalPackages: ["passkey-kit", "@stellar/stellar-sdk", "sharp", "@img/sharp-win32-x64"],
   turbopack: {
     root: import.meta.dirname,
   },
@@ -30,3 +31,6 @@ const nextConfig: NextConfig = {
 };
 
 export default nextConfig;
+
+import { initOpenNextCloudflareForDev } from "@opennextjs/cloudflare";
+initOpenNextCloudflareForDev();

@@ -1,14 +1,15 @@
 import { PasskeyServer } from "passkey-kit/server";
+import { envVar } from "@/lib/cf-env";
 import { STELLAR_NETWORK } from "@/lib/network";
 
 export function passkeyServer() {
-  const apiKey = process.env.RELAYER_API_KEY;
+  const apiKey = envVar("RELAYER_API_KEY");
   if (!apiKey) throw new Error("RELAYER_API_KEY is not set");
   return new PasskeyServer({
     networkPassphrase: STELLAR_NETWORK.passphrase,
     rpcUrl: STELLAR_NETWORK.rpcUrl,
     relayer: {
-      baseUrl: process.env.RELAYER_BASE_URL || STELLAR_NETWORK.relayerBaseUrl,
+      baseUrl: envVar("RELAYER_BASE_URL") || STELLAR_NETWORK.relayerBaseUrl,
       apiKey,
     },
   });

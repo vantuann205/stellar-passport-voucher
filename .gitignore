@@ -2,6 +2,11 @@ node_modules
 .next
 out
 .vercel
+.open-next
+.wrangler
+.dev.vars
+.cf-token
+.cf-secrets.env
 *.tsbuildinfo
 .env
 .env.*

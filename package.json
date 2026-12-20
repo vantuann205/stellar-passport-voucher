@@ -8,17 +8,21 @@
     "dev": "next dev -H 127.0.0.1 -p 4317",
     "build": "next build",
     "start": "next start -H 127.0.0.1 -p 4317",
+    "preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
+    "deploy": "node scripts/patch-opennext-windows.mjs && opennextjs-cloudflare build && opennextjs-cloudflare deploy",
+    "cf-typegen": "wrangler types --env-interface CloudflareEnv cloudflare-env.d.ts",
     "prove:stack": "tsx scripts/prove-stack.mts",
     "prove:usdc": "tsx scripts/prove-usdc.mts",
     "ledger:reset": "tsx scripts/reset-ledger.mts"
   },
   "dependencies": {
+    "@opennextjs/cloudflare": "1.21.2",
     "@neondatabase/serverless": "^1.2.2",
     "@stellar-wallets-kit/kit": "^3.0.0-beta.1",
     "@stellar/stellar-sdk": "16.4.1",
     "lucide-react": "^1.73.0",
     "motion": "^14.14.0",
-    "next": "16.4.6",
+    "next": "16.5.3",
     "passkey-kit": "^0.20.1",
     "react": "19.3.0",
     "react-dom": "19.3.0"
@@ -31,7 +35,8 @@
     "postcss": "^8",
     "tailwindcss": "4.3.3",
     "tsx": "^4.23.16",
-    "typescript": "^5"
+    "typescript": "^5",
+    "wrangler": "^4.56.0"
   },
   "engines": {
     "node": ">=20.9.0"
